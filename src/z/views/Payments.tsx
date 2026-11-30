@@ -1,15 +1,33 @@
 import { tr } from "../i18n";
 
 import { useEffect, useMemo, useState } from "react";
-import { Download, Mail, RotateCcw, Search, Smartphone, CreditCard, Landmark } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Download, Mail, MoreHorizontal, RotateCcw, Search, Smartphone, CreditCard, Landmark, Plus } from "lucide-react";
 import { date, download, money, toCSV, NETWORKS, type Payment, type PayStatus } from "../data";
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
 import { MARKETS, marketOf } from "../coverage";
-import { Button, Card, CopyText, Drawer, Empty, Input, Modal, NetworkDot, PageHeader, Pagination, Segmented, Select, Status, cx, td, th, trHover, useToast } from "../ui";
+import { Button, CopyText, Drawer, Empty, Input, Modal, NetworkDot, PageHeader, Select, Status, cx, td, th, trHover, useToast } from "../ui";
+import Link from "../next";
 
-const PER = 12;
+const PER = 10;
 type F = "all" | PayStatus;
+type Range = "7" | "30" | "90" | "all";
+const RANGES: { value: Range; label: string }[] = [
+  { value: "7", label: "Last 7 days" },
+  { value: "30", label: "Last 30 days" },
+  { value: "90", label: "Last 90 days" },
+  { value: "all", label: "All time" },
+];
+const TABS: { value: F; label: string }[] = [
+  { value: "all", label: "All" },
+  { value: "succeeded", label: "Succeeded" },
+  { value: "pending", label: "Processing" },
+  { value: "failed", label: "Failed" },
+  { value: "refunded", label: "Refunded" },
+];
+/** Customer phones in the list are masked (first 4 and last 3 digits), as in the Figma frame. Full number is in the drawer. */
+const maskPhone = (s: string) => (s.length > 9 ? `${s.slice(0, 4)} ••• ${s.slice(-3)}` : s);
+const initials = (name: string) => name.split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?";
 
 export function Payments() {
   const toast = useToast();
@@ -18,6 +36,7 @@ export function Payments() {
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<F>("all");
   const [net, setNet] = useState("all");
+  const [range, setRange] = useState<Range>("30");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Payment | null>(null);
   const [refund, setRefund] = useState<Payment | null>(null);
@@ -30,13 +49,18 @@ export function Payments() {
 
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
+    const since = range === "all" ? 0 : live.now - Number(range) * 86_400_000;
     return rows.filter(
       (p) =>
         (status === "all" || p.status === status) &&
         (net === "all" || p.network === net) &&
+        p.createdAt >= since &&
         (!s || [p.id, p.ref, p.customer, p.phone, p.email, String(p.amount)].some((x) => x.toLowerCase().includes(s))),
     );
-  }, [rows, q, status, net]);
+  }, [rows, q, status, net, range, live.now]);
+  const collected = filtered.filter((p) => p.status === "succeeded").reduce((sum, p) => sum + p.amount, 0);
+  const filtersActive = q !== "" || status !== "all" || net !== "all" || range !== "30";
+  const clearFilters = () => { setQ(""); setStatus("all"); setNet("all"); setRange("30"); setPage(0); };
 
   const pages = Math.ceil(filtered.length / PER);
   const view = filtered.slice(page * PER, page * PER + PER);
@@ -64,94 +88,113 @@ export function Payments() {
     setRefunding(false);
   };
 
+  const from = filtered.length ? page * PER + 1 : 0;
+  const to = Math.min(filtered.length, page * PER + PER);
+
   return (
     <>
       <PageHeader
         title={tr("Payments")}
-        sub={tr("Every payment your customers have made, across all networks.")}
+        sub={tr("Every payment your customers have made, in one place.")}
         actions={
-          <Button onClick={exportCSV}>
-            <Download className="h-4 w-4" /> {tr("Export CSV")}
-          </Button>
+          <>
+            <Button onClick={exportCSV}>
+              <Download className="h-4 w-4" /> {tr("Export CSV")}
+            </Button>
+            <Link href="/portal/collect" className="inline-flex h-10 items-center gap-2 rounded-full bg-p-accent px-5 text-sm font-semibold text-p-accent-ink shadow-[0_2px_8px_rgba(14,186,129,0.25)] transition hover:opacity-90">
+              <Plus className="h-4 w-4" /> {tr("Collect payment")}
+            </Link>
+          </>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="overflow-x-auto">
-          <Segmented
-            layoutId="pay-status"
-            value={status}
-            onChange={(v) => {
-              setStatus(v);
-              setPage(0);
-            }}
-            options={(["all", "succeeded", "pending", "failed", "refunded"] as F[]).map((s) => ({ value: s, label: s === "all" ? "All" : s[0].toUpperCase() + s.slice(1), count: counts[s] ?? 0 }))}
-          />
-        </div>
-        <div className="ml-auto flex w-full gap-2 sm:w-auto">
-          <div className="relative flex-1 sm:w-64">
-            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-p-faint" />
-            <Input
-              placeholder={tr("Search name, phone, ID…")}
-              value={q}
-              onChange={(e) => {
-                setQ(e.target.value);
-                setPage(0);
-              }}
-              className="pl-9"
-            />
-          </div>
-          <Select
-            aria-label={tr("Network")}
-            value={net}
-            onChange={(e) => {
-              setNet(e.target.value);
-              setPage(0);
-            }}
-            className="w-40"
+      {/* Status tabs with counts (Figma: line tabs) */}
+      <div role="tablist" aria-label={tr("Payment status")} className="flex gap-7 overflow-x-auto border-b border-p-line">
+        {TABS.map((t) => (
+          <button
+            key={t.value}
+            role="tab"
+            aria-selected={status === t.value}
+            onClick={() => { setStatus(t.value); setPage(0); }}
+            className={cx(
+              "-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-p-accent",
+              status === t.value ? "border-p-accent text-p-fg" : "border-transparent text-p-muted hover:text-p-fg",
+            )}
           >
-            <option value="all">{tr("All networks")}</option>
-            {MARKETS.map((m) => (
-              <optgroup key={m.key} label={`${m.flag} ${m.name} · ${m.currency}`}>
-                {NETWORKS.filter((n) => n.country === m.code && n.currency === m.currency).map((n) => (
-                  <option key={n.name} value={n.name}>
-                    {n.name}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </Select>
-        </div>
+            {tr(t.label)}
+            <span className="rounded-full bg-p-soft px-2 py-0.5 text-xs tabular-nums text-p-muted">{counts[t.value] ?? 0}</span>
+          </button>
+        ))}
       </div>
 
-      <Card pad={false}>
+      {/* Filter bar */}
+      <div className="mt-5 flex flex-wrap items-center gap-2.5">
+        <div className="relative w-full sm:w-72">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-p-faint" />
+          <Input
+            aria-label={tr("Search payments")}
+            placeholder={tr("Search by customer, phone or reference")}
+            value={q}
+            onChange={(e) => { setQ(e.target.value); setPage(0); }}
+            className="pl-10"
+          />
+        </div>
+        <Select aria-label={tr("Network")} value={net} onChange={(e) => { setNet(e.target.value); setPage(0); }} className="w-44">
+          <option value="all">{tr("All networks")}</option>
+          {MARKETS.map((m) => (
+            <optgroup key={m.key} label={`${m.flag} ${m.name} · ${m.currency}`}>
+              {NETWORKS.filter((n) => n.country === m.code && n.currency === m.currency).map((n) => (
+                <option key={n.name} value={n.name}>{n.name}</option>
+              ))}
+            </optgroup>
+          ))}
+        </Select>
+        <div className="relative">
+          <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-p-muted" />
+          <Select aria-label={tr("Date range")} value={range} onChange={(e) => { setRange(e.target.value as Range); setPage(0); }} className="w-44 pl-9">
+            {RANGES.map((r) => <option key={r.value} value={r.value}>{tr(r.label)}</option>)}
+          </Select>
+        </div>
+        {filtersActive && (
+          <button onClick={clearFilters} className="px-2 text-sm font-medium text-p-green-ink hover:underline">{tr("Clear")}</button>
+        )}
+        <p className="ml-auto text-sm text-p-muted tabular-nums">
+          {filtered.length.toLocaleString("en-US")} {tr("payments")} · {money(collected, "TZS")} {tr("collected")}
+        </p>
+      </div>
+
+      <section className="mt-4 overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
         {view.length === 0 ? (
-          <Empty title={rows.length ? "No payments found" : "No payments yet"} body={rows.length ? "Try a different search or clear the filters." : "Payments you collect through the API appear here."} action={<Button onClick={() => { setQ(""); setStatus("all"); setNet("all"); }}>{tr("Clear filters")}</Button>} />
+          <Empty title={rows.length ? tr("No payments found") : tr("No payments yet")} body={rows.length ? tr("Try a different search or clear the filters.") : tr("Payments you collect through the API appear here.")} action={filtersActive ? <Button onClick={clearFilters}>{tr("Clear filters")}</Button> : undefined} />
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead>
+              <thead className="bg-p-soft">
                 <tr>
-                  <th className={th}>{tr("Amount")}</th>
+                  <th className={cx(th, "pl-6")}>{tr("Amount")}</th>
                   <th className={th}>{tr("Status")}</th>
                   <th className={th}>{tr("Customer")}</th>
-                  <th className={cx(th, "hidden lg:table-cell")}>{tr("Method")}</th>
+                  <th className={cx(th, "hidden lg:table-cell")}>{tr("Network")}</th>
                   <th className={cx(th, "hidden xl:table-cell")}>{tr("Reference")}</th>
                   <th className={cx(th, "text-right")}>{tr("Date")}</th>
+                  <th className={cx(th, "w-12 pr-6")}><span className="sr-only">{tr("Actions")}</span></th>
                 </tr>
               </thead>
               <tbody>
                 {view.map((p) => (
-                  <tr key={p.id} className={trHover} onClick={() => setOpen(p)}>
-                    <td className={cx(td, "font-medium tabular-nums")}>
-                      {money(p.amount, p.currency)}
-                    </td>
+                  <tr key={p.id} className={cx(trHover, "cursor-pointer")} onClick={() => setOpen(p)}>
+                    <td className={cx(td, "pl-6 font-semibold tabular-nums")}>{money(p.amount, p.currency)}</td>
                     <td className={td}>
                       <Status s={p.status} />
                     </td>
                     <td className={td}>
-                      <p>{p.customer}</p>
-                      <p className="text-xs text-p-faint">{p.phone}</p>
+                      <span className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 flex-shrink-0 place-items-center rounded-full bg-p-soft text-[11px] font-semibold text-p-muted">{initials(p.customer)}</span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-medium">{p.customer}</span>
+                          <span className="block truncate text-xs text-p-faint tabular-nums">{maskPhone(p.phone)}</span>
+                        </span>
+                      </span>
                     </td>
                     <td className={cx(td, "hidden text-p-muted lg:table-cell")}>
                       <span className="flex items-center gap-2">
@@ -161,14 +204,34 @@ export function Payments() {
                     </td>
                     <td className={cx(td, "hidden font-mono text-xs text-p-muted xl:table-cell")}>{p.ref}</td>
                     <td className={cx(td, "text-right text-p-muted tabular-nums")}>{date(p.createdAt)}</td>
+                    <td className={cx(td, "pr-6")}>
+                      <button
+                        aria-label={tr("Open payment details")}
+                        onClick={(e) => { e.stopPropagation(); setOpen(p); }}
+                        className="grid h-8 w-8 place-items-center rounded-lg text-p-muted hover:bg-p-soft hover:text-p-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-p-accent"
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         )}
-        <Pagination page={page} pages={pages} total={filtered.length} onPage={setPage} />
-      </Card>
+
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-p-line px-6 py-4 text-sm text-p-muted">
+          <span className="tabular-nums">{tr("Showing")} {from}–{to} {tr("of")} {filtered.length.toLocaleString("en-US")}</span>
+          <div className="flex gap-2">
+            <button disabled={page === 0} onClick={() => setPage((x) => Math.max(0, x - 1))} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-p-line bg-p-surface px-4 font-medium text-p-fg transition hover:bg-p-soft disabled:cursor-not-allowed disabled:opacity-50">
+              <ChevronLeft className="h-4 w-4" /> {tr("Previous")}
+            </button>
+            <button disabled={page >= pages - 1} onClick={() => setPage((x) => Math.min(Math.max(pages - 1, 0), x + 1))} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-p-line bg-p-surface px-4 font-medium text-p-fg transition hover:bg-p-soft disabled:cursor-not-allowed disabled:opacity-50">
+              {tr("Next")} <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </footer>
+      </section>
 
       <Drawer
         open={!!open}
