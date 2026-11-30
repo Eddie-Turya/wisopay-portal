@@ -6,7 +6,7 @@ import { date, download, money, toCSV, NETWORKS, type Payment, type PayStatus } 
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
 import { MARKETS, marketOf } from "../coverage";
-import { Button, CopyText, Drawer, Empty, Input, Modal, NetworkDot, PageHeader, Select, Status, cx, td, th, trHover, useToast } from "../ui";
+import { Button, CopyText, Drawer, Empty, Modal, NetworkDot, PageHeader, Status, cx, td, th, trHover, useToast } from "../ui";
 import Link from "../next";
 
 const PER = 10;
