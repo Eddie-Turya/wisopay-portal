@@ -245,7 +245,7 @@ function ShellInner({ children }: { children: ReactNode }) {
             )}
           </AnimatePresence>
 
-          <div className="lg:pl-[248px]" style={{ background: "radial-gradient(1200px 520px at 92% -10%, var(--p-glow), transparent 72%)" }}>
+          <div className="lg:pl-[248px]" style={{ background: "radial-gradient(980px 480px at 96% -8%, var(--p-glow), transparent 74%)" }}>
             {/* Top bar: 64px */}
             <header className={cx("sticky z-30 flex h-16 items-center gap-3 border-b border-p-line bg-p-bg/80 px-4 backdrop-blur-xl sm:px-8", barTop)}>
               <button aria-label={tr("Open menu")} onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-p-muted hover:bg-p-soft lg:hidden">

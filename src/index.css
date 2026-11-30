@@ -51,7 +51,7 @@ body {
   --p-accent: #0eba81; --p-accent-ink: #03241a; --p-series: #0eba81;
   --p-good: #07875e; --p-warn: #a15f00; --p-bad: #c8281c; --p-info: #2563eb;
   --p-green-ink: #07875e; --p-green-soft: #e4f7ef;
-  --p-glass-fill: rgba(255,255,255,0.62); --p-glass-stroke: rgba(255,255,255,0.9); --p-card-hero: #0e1713; --p-glow: rgba(14,186,129,0.26);
+  --p-glass-fill: rgba(255,255,255,0.62); --p-glass-stroke: rgba(255,255,255,0.9); --p-card-hero: #0e1713; --p-glow: rgba(14,186,129,0.36);
   --pc-bg: 245 246 244; --pc-panel: 255 255 255; --pc-panel2: 240 242 239; --pc-line: 230 233 230;
   --pc-fg: 12 20 17; --pc-ink2: 44 56 51; --pc-muted: 94 106 101; --pc-faint: 140 151 146;
   --pc-accent: 14 186 129; --pc-accent-ink: 3 36 26; --pc-series: 14 186 129;
