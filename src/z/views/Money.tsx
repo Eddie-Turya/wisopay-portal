@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 
 import Link, { useRouter, useSearchParams } from "../next";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown, ArrowUpFromLine, CalendarClock, Download, Landmark, Pencil, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown, ArrowUpFromLine, CalendarClock, Download, Landmark, Pencil, Plus, Smartphone, X } from "lucide-react";
 import { compact, date, download, money, toCSV, toTZS, inUSD, usd } from "../data";
 import { dailySeries, useApi, useLive, useNetworkVolume } from "../live";
 import { AreaChart, BarList, Bars } from "../charts";
@@ -424,37 +424,73 @@ export function Settlements({ embedded = false }: { embedded?: boolean }) {
       <Modal
         open={withdrawOpen}
         onClose={() => setWithdrawOpen(false)}
-        title={tr("Withdraw")}
+        title={tr("Withdraw funds")}
         footer={
           <>
             <Button onClick={() => setWithdrawOpen(false)}>{tr("Cancel")}</Button>
             <Button variant="primary" disabled={busy || !chosen || !amt || !!amountError} onClick={() => void requestWithdrawal()}>
-              {tr("Request")} {amt ? money(amt, "TZS") : ""}
+              <ArrowUpFromLine className="h-4 w-4" /> {tr("Withdraw")} {amt ? money(Math.max(0, amt - FEE), "TZS") : ""}
             </Button>
           </>
         }
       >
-        <div className="space-y-4">
-          <div className="rounded-xl bg-p-panel2 p-4">
-            <p className="text-xs text-p-muted">{tr("Available to withdraw")}</p>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{money(available, "TZS")}</p>
-          </div>
-          <Field label={tr("Amount (TZS)")} hint={amountError || `Minimum ${money(WITHDRAW_MIN, "TZS")}. A ${money(FEE, "TZS")} fee is taken from the amount.`}>
-            <div className="flex gap-2">
-              <Input autoFocus inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d,]/g, ""))} placeholder="50,000" className={amountError ? "border-p-bad" : ""} />
+        <div className="space-y-5">
+          <p className="-mt-2 text-sm text-p-muted">{tr("Send money from your WisoPay balance to your payout account.")}</p>
+
+          <div className={cx("rounded-2xl border bg-p-soft p-4", amountError ? "border-p-bad" : "border-transparent")}>
+            <div className="flex items-center gap-3">
+              <span className="text-lg font-medium text-p-muted">TZS</span>
+              <input
+                autoFocus
+                inputMode="numeric"
+                aria-label={tr("Amount (TZS)")}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value.replace(/[^\d,]/g, ""))}
+                placeholder="50,000"
+                className="min-w-0 flex-1 bg-transparent text-3xl font-semibold tracking-tight tabular-nums outline-none placeholder:text-p-faint"
+              />
               <Button type="button" onClick={() => setAmount(String(Math.max(0, Math.floor(available))))}>{tr("Max")}</Button>
             </div>
-          </Field>
+            <p className={cx("mt-2 text-xs", amountError ? "text-p-bad" : "text-p-muted")}>
+              {amountError || `${tr("Available")}: ${money(available, "TZS")} · ${tr("minimum")} ${money(WITHDRAW_MIN, "TZS")}`}
+            </p>
+          </div>
+
           {(accounts.data?.data.length ?? 0) > 0 ? (
-            <Field label={tr("Send to")}>
-              <Select value={chosen} onChange={(e) => setAcctId(e.target.value)}>
-                {accounts.data!.data.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.label} {a.details.masked}{a.details.holderName ? ` · ${a.details.holderName}` : ""}{a.isDefault ? " (default)" : ""}
-                  </option>
-                ))}
-              </Select>
-            </Field>
+            <div>
+              <p className="mb-2 text-[13px] font-medium">{tr("Send to")}</p>
+              <div role="radiogroup" aria-label={tr("Send to")} className="space-y-2">
+                {accounts.data!.data.map((a) => {
+                  const selected = a.id === chosen;
+                  const isBank = /bank/i.test(a.label);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={selected}
+                      onClick={() => setAcctId(a.id)}
+                      className={cx(
+                        "flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left transition focus:outline-none focus-visible:ring-4 focus-visible:ring-p-accent/20",
+                        selected ? "border-p-accent/50 bg-p-green-soft" : "border-p-line bg-p-surface hover:bg-p-soft",
+                      )}
+                    >
+                      <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-p-soft text-p-muted">
+                        {isBank ? <Landmark className="h-4 w-4" /> : <Smartphone className="h-4 w-4" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{a.label} · {a.details.masked}</span>
+                        {a.details.holderName && <span className="block truncate text-xs text-p-muted">{a.details.holderName}</span>}
+                      </span>
+                      {a.isDefault && <span className="text-[11px] font-medium text-p-muted">{tr("Default")}</span>}
+                      <span className={cx("grid h-5 w-5 flex-shrink-0 place-items-center rounded-full border-2", selected ? "border-p-accent" : "border-p-line")}>
+                        {selected && <span className="h-2.5 w-2.5 rounded-full bg-p-accent" />}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           ) : (
             <div className="rounded-xl border border-dashed border-p-line p-4 text-sm text-p-muted">
               {tr("Add a bank or mobile money account to withdraw to.")}
@@ -463,13 +499,15 @@ export function Settlements({ embedded = false }: { embedded?: boolean }) {
               </Link>
             </div>
           )}
+
           {amt > 0 && !amountError && (
-            <dl className="space-y-1.5 rounded-xl border border-p-line p-4 text-sm">
-              <div className="flex justify-between"><dt className="text-p-muted">{tr("From your balance")}</dt><dd className="tabular-nums">{money(amt, "TZS")}</dd></div>
+            <dl className="space-y-2 border-t border-p-line pt-4 text-sm">
+              <div className="flex justify-between"><dt className="text-p-muted">{tr("Amount")}</dt><dd className="tabular-nums">{money(amt, "TZS")}</dd></div>
               <div className="flex justify-between"><dt className="text-p-muted">{tr("Withdrawal fee")}</dt><dd className="tabular-nums">− {money(FEE, "TZS")}</dd></div>
-              <div className="flex justify-between border-t border-p-line pt-1.5 font-semibold"><dt>{tr("You'll receive")}</dt><dd className="tabular-nums">{money(Math.max(0, amt - FEE), "TZS")}</dd></div>
+              <div className="flex justify-between pt-1 text-base font-semibold text-p-green-ink"><dt>{tr("You receive")}</dt><dd className="tabular-nums">{money(Math.max(0, amt - FEE), "TZS")}</dd></div>
             </dl>
           )}
+
           <Field label={tr("Note (optional)")}>
             <Input value={note} maxLength={200} onChange={(e) => setNote(e.target.value)} placeholder={tr("e.g. November payout")} />
           </Field>
