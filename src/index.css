@@ -5,7 +5,7 @@
 * { box-sizing: border-box; }
 body {
   margin: 0;
-  font-family: 'Geist', 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-family: 'Bricolage Grotesque', 'Geist', 'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -46,26 +46,28 @@ body {
    --p-*  : hex, for direct var() use (SVG strokes etc.)
    --pc-* : RGB channels, so Tailwind opacity modifiers (bg-p-good/10) work */
 :root {
-  --p-bg: #f6f6f7; --p-surface: #ffffff; --p-soft: #f2f2f4; --p-line: #e6e6ea;
-  --p-ink: #0c0c0e; --p-ink2: #3a3a42; --p-mute: #55555e; --p-faint: #8c8c96;
-  --p-accent: #0eb981; --p-accent-ink: #03140d; --p-series: #0eb981;
-  --p-good: #16a34a; --p-warn: #b97700; --p-bad: #dc2626; --p-info: #2a78d6;
-  --p-green-ink: #067a55; --p-green-soft: #e4f8ef;
-  --pc-bg: 246 246 247; --pc-panel: 255 255 255; --pc-panel2: 242 242 244; --pc-line: 230 230 234;
-  --pc-fg: 12 12 14; --pc-ink2: 58 58 66; --pc-muted: 85 85 94; --pc-faint: 140 140 150;
-  --pc-accent: 14 185 129; --pc-accent-ink: 3 20 13; --pc-series: 14 185 129;
-  --pc-good: 22 163 74; --pc-warn: 185 119 0; --pc-bad: 220 38 38; --pc-info: 42 120 214;
+  --p-bg: #f5f6f4; --p-surface: #ffffff; --p-soft: #f0f2ef; --p-line: #e6e9e6;
+  --p-ink: #0c1411; --p-ink2: #2c3833; --p-mute: #5e6a65; --p-faint: #8c9792;
+  --p-accent: #0eba81; --p-accent-ink: #03241a; --p-series: #0eba81;
+  --p-good: #07875e; --p-warn: #a15f00; --p-bad: #c8281c; --p-info: #2563eb;
+  --p-green-ink: #07875e; --p-green-soft: #e4f7ef;
+  --p-glass-fill: rgba(255,255,255,0.62); --p-glass-stroke: rgba(255,255,255,0.9); --p-card-hero: #0e1713;
+  --pc-bg: 245 246 244; --pc-panel: 255 255 255; --pc-panel2: 240 242 239; --pc-line: 230 233 230;
+  --pc-fg: 12 20 17; --pc-ink2: 44 56 51; --pc-muted: 94 106 101; --pc-faint: 140 151 146;
+  --pc-accent: 14 186 129; --pc-accent-ink: 3 36 26; --pc-series: 14 186 129;
+  --pc-good: 7 135 94; --pc-warn: 161 95 0; --pc-bad: 200 40 28; --pc-info: 37 99 235;
 }
 html.dark {
-  --p-bg: #0b0b0c; --p-surface: #141416; --p-soft: #1c1c1f; --p-line: #27272b;
-  --p-ink: #f4f4f5; --p-ink2: #d4d4d8; --p-mute: #a6a6b0; --p-faint: #6f6f7a;
-  --p-accent: #10c48a; --p-accent-ink: #03140d; --p-series: #34d399;
-  --p-good: #4ade80; --p-warn: #fbbf24; --p-bad: #f87171; --p-info: #60a5fa;
-  --p-green-ink: #4fd9a8; --p-green-soft: rgba(14,185,129,.14);
-  --pc-bg: 11 11 12; --pc-panel: 20 20 22; --pc-panel2: 28 28 31; --pc-line: 39 39 43;
-  --pc-fg: 244 244 245; --pc-ink2: 212 212 216; --pc-muted: 166 166 176; --pc-faint: 111 111 122;
-  --pc-accent: 16 196 138; --pc-accent-ink: 3 20 13; --pc-series: 52 211 153;
-  --pc-good: 74 222 128; --pc-warn: 251 191 36; --pc-bad: 248 113 113; --pc-info: 96 165 250;
+  --p-bg: #0a0d0c; --p-surface: #141917; --p-soft: #1c2220; --p-line: #242b28;
+  --p-ink: #f2f5f3; --p-ink2: #d5dcd9; --p-mute: #9aa7a1; --p-faint: #68746f;
+  --p-accent: #0eba81; --p-accent-ink: #03241a; --p-series: #3dd9a4;
+  --p-good: #3dd9a4; --p-warn: #f5b544; --p-bad: #ff7a6e; --p-info: #7aa7ff;
+  --p-green-ink: #3dd9a4; --p-green-soft: #0f2b22;
+  --p-glass-fill: rgba(30,37,34,0.55); --p-glass-stroke: rgba(255,255,255,0.12); --p-card-hero: #17211d;
+  --pc-bg: 10 13 12; --pc-panel: 20 25 23; --pc-panel2: 28 34 32; --pc-line: 36 43 40;
+  --pc-fg: 242 245 243; --pc-ink2: 213 220 217; --pc-muted: 154 167 161; --pc-faint: 104 116 111;
+  --pc-accent: 14 186 129; --pc-accent-ink: 3 36 26; --pc-series: 61 217 164;
+  --pc-good: 61 217 164; --pc-warn: 245 181 68; --pc-bad: 255 122 110; --pc-info: 122 167 255;
 }
 /* Names used by the ZawaPay components */
 :root, html.dark { --p-panel: var(--p-surface); --p-panel2: var(--p-soft); --p-fg: var(--p-ink); --p-muted: var(--p-mute); }
