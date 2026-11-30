@@ -1,7 +1,7 @@
 import { tr } from "../i18n";
 
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, Download, Mail, MoreHorizontal, RotateCcw, Search, Smartphone, CreditCard, Landmark, Plus } from "lucide-react";
+import { Banknote, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Mail, MoreHorizontal, RotateCcw, Search, Smartphone, CreditCard, Landmark, Plus } from "lucide-react";
 import { date, download, money, toCSV, NETWORKS, type Payment, type PayStatus } from "../data";
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
@@ -12,6 +12,14 @@ import Link from "../next";
 const PER = 10;
 type F = "all" | PayStatus;
 type Range = "7" | "30" | "90" | "all";
+type AmountF = "any" | "lt10" | "10to100" | "gt100";
+const AMOUNTS: { value: AmountF; label: string }[] = [
+  { value: "any", label: "Any amount" },
+  { value: "lt10", label: "Under TZS 10,000" },
+  { value: "10to100", label: "TZS 10,000–100,000" },
+  { value: "gt100", label: "Over TZS 100,000" },
+];
+const inAmount = (a: number, f: AmountF) => f === "any" || (f === "lt10" && a < 10_000) || (f === "10to100" && a >= 10_000 && a <= 100_000) || (f === "gt100" && a > 100_000);
 const RANGES: { value: Range; label: string }[] = [
   { value: "7", label: "Last 7 days" },
   { value: "30", label: "Last 30 days" },
@@ -37,6 +45,7 @@ export function Payments() {
   const [status, setStatus] = useState<F>("all");
   const [net, setNet] = useState("all");
   const [range, setRange] = useState<Range>("30");
+  const [amount, setAmount] = useState<AmountF>("any");
   const [page, setPage] = useState(0);
   const [open, setOpen] = useState<Payment | null>(null);
   const [refund, setRefund] = useState<Payment | null>(null);
@@ -55,12 +64,13 @@ export function Payments() {
         (status === "all" || p.status === status) &&
         (net === "all" || p.network === net) &&
         p.createdAt >= since &&
+        inAmount(p.amount, amount) &&
         (!s || [p.id, p.ref, p.customer, p.phone, p.email, String(p.amount)].some((x) => x.toLowerCase().includes(s))),
     );
-  }, [rows, q, status, net, range, live.now]);
+  }, [rows, q, status, net, range, amount, live.now]);
   const collected = filtered.filter((p) => p.status === "succeeded").reduce((sum, p) => sum + p.amount, 0);
-  const filtersActive = q !== "" || status !== "all" || net !== "all" || range !== "30";
-  const clearFilters = () => { setQ(""); setStatus("all"); setNet("all"); setRange("30"); setPage(0); };
+  const filtersActive = q !== "" || status !== "all" || net !== "all" || range !== "30" || amount !== "any";
+  const clearFilters = () => { setQ(""); setStatus("all"); setNet("all"); setRange("30"); setAmount("any"); setPage(0); };
 
   const pages = Math.ceil(filtered.length / PER);
   const view = filtered.slice(page * PER, page * PER + PER);
@@ -127,19 +137,20 @@ export function Payments() {
         ))}
       </div>
 
-      {/* Filter bar */}
+      {/* Filter bar (Figma: pill controls with icons and chevrons) */}
       <div className="mt-5 flex flex-wrap items-center gap-2.5">
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-p-faint" />
-          <Input
+        <label className="relative flex h-10 w-full items-center sm:w-[320px]">
+          <Search className="pointer-events-none absolute left-4 h-4 w-4 text-p-faint" />
+          <input
             aria-label={tr("Search payments")}
             placeholder={tr("Search by customer, phone or reference")}
             value={q}
             onChange={(e) => { setQ(e.target.value); setPage(0); }}
-            className="pl-10"
+            className="h-10 w-full rounded-full border border-p-line bg-p-surface pl-10 pr-4 text-sm text-p-fg placeholder:text-p-faint outline-none transition focus:border-p-accent focus:ring-4 focus:ring-p-accent/15"
           />
-        </div>
-        <Select aria-label={tr("Network")} value={net} onChange={(e) => { setNet(e.target.value); setPage(0); }} className="w-44">
+        </label>
+
+        <FilterPill icon={Smartphone} display={net === "all" ? tr("Network") : net} active={net !== "all"} ariaLabel={tr("Network")} value={net} onChange={(v) => { setNet(v); setPage(0); }}>
           <option value="all">{tr("All networks")}</option>
           {MARKETS.map((m) => (
             <optgroup key={m.key} label={`${m.flag} ${m.name} · ${m.currency}`}>
@@ -148,18 +159,21 @@ export function Payments() {
               ))}
             </optgroup>
           ))}
-        </Select>
-        <div className="relative">
-          <CalendarDays className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-p-muted" />
-          <Select aria-label={tr("Date range")} value={range} onChange={(e) => { setRange(e.target.value as Range); setPage(0); }} className="w-44 pl-9">
-            {RANGES.map((r) => <option key={r.value} value={r.value}>{tr(r.label)}</option>)}
-          </Select>
-        </div>
+        </FilterPill>
+
+        <FilterPill icon={CalendarDays} display={tr(RANGES.find((r) => r.value === range)?.label ?? "Last 30 days")} active ariaLabel={tr("Date range")} value={range} onChange={(v) => { setRange(v as Range); setPage(0); }}>
+          {RANGES.map((r) => <option key={r.value} value={r.value}>{tr(r.label)}</option>)}
+        </FilterPill>
+
+        <FilterPill icon={Banknote} display={amount === "any" ? tr("Amount") : tr(AMOUNTS.find((a) => a.value === amount)?.label ?? "Amount")} active={amount !== "any"} ariaLabel={tr("Amount")} value={amount} onChange={(v) => { setAmount(v as AmountF); setPage(0); }}>
+          {AMOUNTS.map((a) => <option key={a.value} value={a.value}>{tr(a.label)}</option>)}
+        </FilterPill>
+
         {filtersActive && (
           <button onClick={clearFilters} className="px-2 text-sm font-medium text-p-green-ink hover:underline">{tr("Clear")}</button>
         )}
         <p className="ml-auto text-sm text-p-muted tabular-nums">
-          {filtered.length.toLocaleString("en-US")} {tr("payments")} · {money(collected, "TZS")} {tr("collected")}
+          {filtered.length.toLocaleString("en-US")} {tr("payments")} · {money(collected, "TZS")}
         </p>
       </div>
 
@@ -273,6 +287,20 @@ export function Payments() {
         )}
       </Modal>
     </>
+  );
+}
+
+/** Figma filter control: pill with icon, current value and chevron. The native select sits on top, so it stays keyboard accessible. */
+function FilterPill({ icon: Icon, display, active, ariaLabel, value, onChange, children }: { icon: React.ComponentType<{ className?: string }>; display: string; active: boolean; ariaLabel: string; value: string; onChange: (v: string) => void; children: React.ReactNode }) {
+  return (
+    <label className={cx("relative inline-flex h-10 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition focus-within:ring-4 focus-within:ring-p-accent/15 hover:border-p-faint", active ? "border-p-accent/35 bg-p-green-soft text-p-green-ink" : "border-p-line bg-p-surface text-p-fg")}>
+      <Icon className="h-4 w-4 flex-shrink-0" />
+      <span>{display}</span>
+      <ChevronDown className="h-4 w-4 flex-shrink-0 opacity-60" />
+      <select aria-label={ariaLabel} value={value} onChange={(e) => onChange(e.target.value)} className="absolute inset-0 h-full w-full cursor-pointer appearance-none opacity-0">
+        {children}
+      </select>
+    </label>
   );
 }
 

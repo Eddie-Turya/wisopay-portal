@@ -64,10 +64,10 @@ export function SectionHeader({ embedded, title, sub, actions }: { embedded?: bo
 
 export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+    <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {sub && <p className="mt-1 text-sm text-p-muted">{sub}</p>}
+        <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-p-fg">{title}</h1>
+        {sub && <p className="mt-1.5 text-[15px] text-p-muted">{sub}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
@@ -145,23 +145,23 @@ const STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "i
   rejected: { label: tr("Rejected"), tone: "bad", icon: XCircle },
   cancelled: { label: tr("Cancelled"), tone: "muted", icon: XCircle },
   overdue: { label: tr("Overdue"), tone: "bad", icon: AlertTriangle },
-  refunded: { label: tr("Refunded"), tone: "muted", icon: RotateCcw },
+  refunded: { label: tr("Refunded"), tone: "info", icon: RotateCcw },
   draft: { label: tr("Draft"), tone: "muted", icon: FileText },
   disabled: { label: tr("Disabled"), tone: "muted", icon: XCircle },
 };
 const TONE = {
-  good: "bg-p-good/12 text-p-good",
-  warn: "bg-p-warn/14 text-p-warn",
-  bad: "bg-p-bad/12 text-p-bad",
-  info: "bg-p-info/12 text-p-info",
-  muted: "bg-p-panel2 text-p-muted",
+  good: "bg-p-good/10 text-p-good",
+  warn: "bg-p-warn/15 text-p-warn",
+  bad: "bg-p-bad/10 text-p-bad",
+  info: "bg-p-info/10 text-p-info",
+  muted: "bg-p-soft text-p-muted",
 };
+/** Figma status pill: coloured dot and label on a tinted background. */
 export function Status({ s }: { s: string }) {
   const m = STATUS[s] ?? { label: s, tone: "muted" as const, icon: Clock };
-  const Icon = m.icon;
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", TONE[m.tone])}>
-      <Icon className="h-3.5 w-3.5" />
+    <span className={cx("inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium", TONE[m.tone])}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
       {m.label}
     </span>
   );
@@ -376,7 +376,7 @@ export function Empty({ title, body, action }: { title: string; body: string; ac
 }
 
 export const th = "px-5 py-2.5 text-left text-xs font-medium text-p-faint whitespace-nowrap";
-export const td = "px-5 py-3 whitespace-nowrap";
+export const td = "px-5 py-4 whitespace-nowrap";
 export const trHover = "cursor-pointer border-t border-p-line transition hover:bg-p-panel2/60";
 
 const CURRENCY_SHOWN = 4;
