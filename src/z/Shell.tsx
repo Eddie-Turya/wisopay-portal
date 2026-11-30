@@ -161,7 +161,7 @@ function ShellInner({ children }: { children: ReactNode }) {
 
       <BusinessSwitcher business={business} />
 
-      <nav aria-label={tr("Main")} className="mt-5 flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+      <nav aria-label={tr("Main")} className="mt-5 min-h-0 flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {NAV.map((g) => (
           <div key={g.group}>
             <p className="mb-1.5 px-3 text-[11px] font-medium tracking-wide text-p-faint uppercase">{g.group}</p>
@@ -251,8 +251,8 @@ function ShellInner({ children }: { children: ReactNode }) {
               <button aria-label={tr("Open menu")} onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-p-muted hover:bg-p-soft lg:hidden">
                 <Menu className="h-5 w-5" />
               </button>
-              <nav aria-label={tr("Breadcrumb")} className="hidden items-center gap-2 text-sm sm:flex">
-                <span className="text-p-faint">{business.name}</span>
+              <nav aria-label={tr("Breadcrumb")} className="hidden min-w-0 items-center gap-2 text-sm whitespace-nowrap sm:flex">
+                <span className="max-w-[200px] truncate text-p-faint">{business.name}</span>
                 <span className="text-p-faint">/</span>
                 <span className="font-medium">{current?.label ?? tr("Portal")}</span>
               </nav>
