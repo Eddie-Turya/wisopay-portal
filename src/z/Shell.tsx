@@ -252,7 +252,7 @@ function ShellInner({ children }: { children: ReactNode }) {
                 <Menu className="h-5 w-5" />
               </button>
               <nav aria-label={tr("Breadcrumb")} className="hidden min-w-0 items-center gap-2 text-sm whitespace-nowrap sm:flex">
-                <span className="max-w-[200px] truncate text-p-faint">{business.name}</span>
+                <span className="min-w-0 max-w-[120px] truncate text-p-faint">{business.name}</span>
                 <span className="text-p-faint">/</span>
                 <span className="font-medium">{current?.label ?? tr("Portal")}</span>
               </nav>
