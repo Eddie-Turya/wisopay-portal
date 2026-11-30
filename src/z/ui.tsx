@@ -148,6 +148,7 @@ const STATUS: Record<string, { label: string; tone: "good" | "warn" | "bad" | "i
   refunded: { label: tr("Refunded"), tone: "info", icon: RotateCcw },
   draft: { label: tr("Draft"), tone: "muted", icon: FileText },
   disabled: { label: tr("Disabled"), tone: "muted", icon: XCircle },
+  coming_soon: { label: tr("Coming soon"), tone: "muted", icon: Clock },
 };
 const TONE = {
   good: "bg-p-good/10 text-p-good",
