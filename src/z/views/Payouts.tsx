@@ -2,12 +2,12 @@ import { tr } from "../i18n";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "../next";
-import { Download, Plus, Search, Upload, FileSpreadsheet, Smartphone, Landmark, AlertTriangle } from "lucide-react";
+import { Download, Plus, Search, Upload, FileSpreadsheet, Smartphone, Landmark, AlertTriangle, Info, ChevronLeft, ChevronRight } from "lucide-react";
 import { date, download, money, toCSV, type PayoutStatus } from "../data";
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
 import { BANKS, bankName } from "../banks";
-import { Avatar, Button, Card, Field, Input, Modal, Pagination, Segmented, Select, SectionHeader, Stat, Status, cx, td, th, trHover, useToast } from "../ui";
+import { Avatar, Button, Field, Input, Modal, NetworkDot, Segmented, Select, SectionHeader, Status, cx, td, th, trHover, useToast } from "../ui";
 
 const PER = 12;
 
@@ -52,6 +52,11 @@ export function Payouts({ embedded = false }: { embedded?: boolean }) {
   const pages = Math.ceil(filtered.length / PER);
   const month = rows.filter((p) => p.createdAt > live.now - 30 * 86_400_000 && p.status === "paid");
   const sentMonth = month.reduce((a, p) => a + p.amount, 0);
+  const processingRows = rows.filter((p) => p.status === "processing");
+  const processingTotal = processingRows.reduce((a, p) => a + p.amount, 0);
+  const failedRows = rows.filter((p) => p.status === "failed");
+  const failedTotal = failedRows.reduce((a, p) => a + p.amount, 0);
+  const feesTotal = rows.filter((p) => p.status === "paid").reduce((a, p) => a + p.fee, 0);
 
   const refresh = () => {
     setTick((x) => x + 1);
@@ -67,16 +72,21 @@ export function Payouts({ embedded = false }: { embedded?: boolean }) {
         title={tr("Payouts")}
         sub={tr("Send money from your balance to mobile wallets and bank accounts.")}
         actions={
-          <>
-            <Button onClick={() => setBulk(true)} disabled={!canSend}>
-              <Upload className="h-4 w-4" /> {tr("Bulk payout")}
-            </Button>
-            <Button variant="primary" onClick={() => setNewOpen(true)} disabled={!canSend}>
-              <Plus className="h-4 w-4" /> {tr("New payout")}
-            </Button>
-          </>
+          <Button variant="primary" onClick={() => setNewOpen(true)} disabled={!canSend}>
+            <Plus className="h-4 w-4" /> {tr("New payout")}
+          </Button>
         }
       />
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-p-info/20 bg-p-info/10 px-5 py-4 text-sm">
+        <span className="flex min-w-0 items-start gap-3 text-p-muted">
+          <Info className="mt-0.5 h-4 w-4 flex-shrink-0 text-p-info" />
+          <span>{tr("Payouts send real money from your balance to other people: suppliers, riders or staff. Check numbers before you confirm; sent payouts can’t be reversed.")}</span>
+        </span>
+        <Button onClick={() => setBulk(true)} disabled={!canSend}>
+          <Upload className="h-4 w-4" /> {tr("Bulk payout (CSV)")}
+        </Button>
+      </div>
 
       {opts && isLive && !opts.live.available && (
         <div className="mb-4 flex items-start gap-3 rounded-2xl border border-p-warn/30 bg-p-warn/10 px-4 py-3.5 text-sm">
@@ -88,12 +98,17 @@ export function Payouts({ embedded = false }: { embedded?: boolean }) {
         </div>
       )}
 
-      <div className="mb-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Stat label={isLive ? tr("Available balance") : tr("Sandbox")} value={isLive ? money(opts?.live.balance ?? 0, "TZS") : tr("No real money")} sub={isLive ? tr("what you can pay out") : tr("payouts are simulated")} />
-        <Stat label={tr("Paid out · 30 days")} value={money(sentMonth, "TZS")} sub={`${month.length} payouts`} />
-        <Stat label={tr("Fee per payout")} value={isLive ? (opts?.live.fee != null ? money(opts.live.fee, "TZS") : "—") : money(0, "TZS")} sub={tr("taken from your balance")} />
-        <Stat label={tr("Left today")} value={isLive && opts?.live.enabled ? money(Math.max(0, opts.live.dailyMax - opts.live.usedToday), "TZS") : "—"} sub={isLive && opts?.live.enabled ? `of ${money(opts.live.dailyMax, "TZS")} daily limit` : tr("daily limit")} />
+      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile label={tr("Sent · 30 days")} value={money(sentMonth, "TZS")} sub={`${month.length} ${tr("payouts")}`} />
+        <Tile label={tr("Processing")} value={money(processingTotal, "TZS")} sub={`${processingRows.length} ${tr("payouts")}`} />
+        <Tile label={tr("Failed")} value={String(failedRows.length)} sub={failedRows.length ? `${money(failedTotal, "TZS")} ${tr("returned to balance")}` : tr("No failed payouts")} />
+        <Tile label={tr("Fees")} value={money(feesTotal, "TZS")} sub={isLive && opts?.live.fee != null ? `${tr("flat")} ${money(opts.live.fee, "TZS")} ${tr("per payout")}` : tr("No fees in the sandbox")} />
       </div>
+      {isLive && opts?.live.enabled && (
+        <p className="-mt-1 mb-4 text-xs text-p-faint">
+          {tr("Available")} {money(opts.live.balance, "TZS")} · {tr("left today")} {money(Math.max(0, opts.live.dailyMax - opts.live.usedToday), "TZS")} {tr("of")} {money(opts.live.dailyMax, "TZS")}
+        </p>
+      )}
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <Segmented
@@ -118,57 +133,70 @@ export function Payouts({ embedded = false }: { embedded?: boolean }) {
         </div>
       </div>
 
-      <Card pad={false}>
+      <section className="overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead>
+            <thead className="bg-p-soft">
               <tr>
-                <th className={th}>{tr("Recipient")}</th>
-                <th className={th}>{tr("Amount")}</th>
+                <th className={cx(th, "pl-6")}>{tr("Amount")}</th>
                 <th className={th}>{tr("Status")}</th>
-                <th className={cx(th, "hidden md:table-cell")}>{tr("Destination")}</th>
-                <th className={cx(th, "hidden lg:table-cell")}>{tr("Note")}</th>
-                <th className={cx(th, "text-right")}>{tr("Date")}</th>
+                <th className={th}>{tr("Recipient")}</th>
+                <th className={cx(th, "hidden md:table-cell")}>{tr("Method")}</th>
+                <th className={cx(th, "hidden lg:table-cell")}>{tr("Reference")}</th>
+                <th className={cx(th, "pr-6 text-right")}>{tr("Date")}</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="px-5 py-10 text-center text-sm text-p-muted">
+                  <td colSpan={6} className="px-6 py-10 text-center text-sm text-p-muted">
                     {rows.length ? tr("No payouts match.") : tr("No payouts yet. Send money to any mobile wallet or bank account from your balance.")}
                   </td>
                 </tr>
               )}
               {filtered.slice(page * PER, page * PER + PER).map((p) => (
                 <tr key={p.id} className={trHover}>
+                  <td className={cx(td, "pl-6 font-semibold tabular-nums")}>
+                    {money(p.amount, p.currency)}
+                    {p.fee > 0 && <span className="block text-xs font-normal text-p-faint">+ {money(p.fee, p.currency)} {tr("fee")}</span>}
+                  </td>
+                  <td className={td}><Status s={p.status} /></td>
                   <td className={td}>
                     <span className="flex items-center gap-3">
                       <Avatar name={p.recipient} />
-                      <span>
-                        {p.recipient}
-                        {p.raw.metadata?.source === "bulk" && <span className="ml-1.5 rounded bg-p-panel2 px-1.5 py-px text-[11px] text-p-muted">{tr("bulk")}</span>}
-                        {p.raw.failure?.message && <span className="block text-xs text-p-bad">{p.raw.failure.message}</span>}
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{p.recipient}</span>
+                        <span className="block truncate text-xs text-p-faint">
+                          {p.note || p.raw.metadata?.destination || p.account}
+                          {p.raw.failure?.message && <span className="block text-p-bad">{p.raw.failure.message}</span>}
+                        </span>
                       </span>
                     </span>
                   </td>
-                  <td className={cx(td, "font-medium tabular-nums")}>
-                    {money(p.amount, p.currency)}
-                    {p.fee > 0 && <span className="block text-xs font-normal text-p-faint">+ {money(p.fee, p.currency)} fee</span>}
-                  </td>
-                  <td className={td}><Status s={p.status} /></td>
                   <td className={cx(td, "hidden text-p-muted md:table-cell")}>
-                    {p.raw.metadata?.destination ?? `${p.network} · ${p.account}`}
-                    {p.raw.metadata?.providerReference && <span className="block font-mono text-[11px] text-p-faint">{p.raw.metadata.providerReference}</span>}
+                    <span className="flex items-center gap-2"><NetworkDot name={p.network} />{p.network}</span>
                   </td>
-                  <td className={cx(td, "hidden text-p-muted lg:table-cell")}>{p.note}</td>
-                  <td className={cx(td, "text-right text-p-muted tabular-nums")}>{date(p.createdAt)}</td>
+                  <td className={cx(td, "hidden font-mono text-xs text-p-muted lg:table-cell")}>{p.raw.merchantReference ?? p.id}</td>
+                  <td className={cx(td, "pr-6 text-right text-p-muted tabular-nums")}>{date(p.createdAt)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <Pagination page={page} pages={pages} total={filtered.length} onPage={setPage} />
-      </Card>
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-p-line px-6 py-4 text-sm text-p-muted">
+          <span className="tabular-nums">
+            {tr("Showing")} {filtered.length ? page * PER + 1 : 0}–{Math.min(filtered.length, page * PER + PER)} {tr("of")} {filtered.length}
+          </span>
+          <div className="flex gap-2">
+            <button disabled={page === 0} onClick={() => setPage((x) => Math.max(0, x - 1))} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-p-line bg-p-surface px-4 font-medium text-p-fg transition hover:bg-p-soft disabled:cursor-not-allowed disabled:opacity-50">
+              <ChevronLeft className="h-4 w-4" /> {tr("Previous")}
+            </button>
+            <button disabled={page >= pages - 1} onClick={() => setPage((x) => Math.min(Math.max(pages - 1, 0), x + 1))} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-p-line bg-p-surface px-4 font-medium text-p-fg transition hover:bg-p-soft disabled:cursor-not-allowed disabled:opacity-50">
+              {tr("Next")} <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
+        </footer>
+      </section>
 
       {opts && (
         <NewPayout
@@ -433,5 +461,15 @@ function BulkPayout({ open, onClose, fee, balance, onDone }: { open: boolean; on
       {error && <p className="mt-3 rounded-xl border border-p-bad/30 bg-p-bad/10 px-3 py-2.5 text-sm">{error}</p>}
       <p className="mt-4 text-xs text-p-faint">{tr("Columns: name, phone_or_account, bank_code (blank for mobile money), amount, note")}</p>
     </Modal>
+  );
+}
+
+function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <section className="rounded-2xl border border-p-line bg-p-panel p-5 shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
+      <p className="text-[13px] text-p-muted">{label}</p>
+      <p className="mt-2 text-[24px] font-semibold tracking-tight tabular-nums text-p-fg">{value}</p>
+      <p className="mt-1 text-xs text-p-faint">{sub}</p>
+    </section>
   );
 }
