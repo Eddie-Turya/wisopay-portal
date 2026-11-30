@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "../next";
-import { Download, Plus, Search, Upload, FileSpreadsheet, Smartphone, Landmark, AlertTriangle, Info, ChevronLeft, ChevronRight } from "lucide-react";
+import { Download, Search, Upload, FileSpreadsheet, Smartphone, Landmark, AlertTriangle, Info, ChevronLeft, ChevronRight } from "lucide-react";
 import { date, download, money, toCSV, type PayoutStatus } from "../data";
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
@@ -71,11 +71,7 @@ export function Payouts({ embedded = false }: { embedded?: boolean }) {
         embedded={embedded}
         title={tr("Payouts")}
         sub={tr("Send money from your balance to mobile wallets and bank accounts.")}
-        actions={
-          <Button variant="primary" onClick={() => setNewOpen(true)} disabled={!canSend}>
-            <Plus className="h-4 w-4" /> {tr("New payout")}
-          </Button>
-        }
+
       />
 
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-p-info/20 bg-p-info/10 px-5 py-4 text-sm">
