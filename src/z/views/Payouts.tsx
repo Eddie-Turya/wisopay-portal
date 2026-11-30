@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "../next";
-import { Download, Search, Upload, FileSpreadsheet, Smartphone, Landmark, AlertTriangle, Info, ChevronLeft, ChevronRight } from "lucide-react";
+import { CheckCircle2, Download, Search, Upload, FileSpreadsheet, Smartphone, Landmark, AlertTriangle, Info, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { date, download, money, toCSV, type PayoutStatus } from "../data";
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
@@ -361,9 +361,10 @@ function BulkPayout({ open, onClose, fee, balance, onDone }: { open: boolean; on
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [serverRows, setServerRows] = useState<{ row: number; error: string }[]>([]);
+  const [confirming, setConfirming] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const reset = () => { setRows(null); setFileName(""); setError(""); setServerRows([]); };
+  const reset = () => { setRows(null); setFileName(""); setError(""); setServerRows([]); setConfirming(false); };
   const read = async (f: File | undefined) => {
     if (!f) return;
     reset();
@@ -394,68 +395,130 @@ function BulkPayout({ open, onClose, fee, balance, onDone }: { open: boolean; on
     setBusy(false);
   };
 
+  const step = !rows ? 1 : confirming ? 3 : 2;
+  const skipProblems = () => setRows((rs) => (rs ?? []).filter((r) => !r.problem));
+  const maskNum = (v: string) => (v.length > 9 ? `${v.slice(0, 4)} ••• ${v.slice(-3)}` : v);
+
   return (
     <Modal
       open={open}
       onClose={() => { reset(); onClose(); }}
       title={tr("Bulk payout")}
       footer={
-        <>
-          <Button onClick={() => download("wisopay-bulk-payouts.csv", TEMPLATE)}><Download className="h-4 w-4" /> {tr("Template")}</Button>
-          <Button variant="primary" disabled={!ok || busy} onClick={() => void send()}>
-            {busy ? tr("Sending…") : rows?.length ? `Send ${rows.length} payouts · ${money(withFees, "TZS")}` : tr("Send")}
-          </Button>
-        </>
+        !rows ? (
+          <Button onClick={() => download("wisopay-bulk-payouts.csv", TEMPLATE)}><Download className="h-4 w-4" /> {tr("Download template")}</Button>
+        ) : confirming ? (
+          <>
+            <Button onClick={() => setConfirming(false)}>{tr("Back")}</Button>
+            <Button variant="primary" disabled={!ok || busy} onClick={() => void send()}>
+              {busy ? tr("Sending…") : `${tr("Send")} ${rows.length} ${tr("payouts")} · ${money(withFees, "TZS")}`}
+            </Button>
+          </>
+        ) : (
+          <>
+            <Button onClick={() => download("wisopay-bulk-payouts.csv", TEMPLATE)}><Download className="h-4 w-4" /> {tr("Download template")}</Button>
+            <div className="flex gap-2">
+              {problems > 0 && <Button onClick={skipProblems}>{tr("Skip")} {problems} {tr(problems === 1 ? "row" : "rows")}</Button>}
+              <Button variant="primary" disabled={!ok} onClick={() => setConfirming(true)}>{tr("Continue")}</Button>
+            </div>
+          </>
+        )
       }
     >
+      <p className="-mt-2 mb-5 text-sm text-p-muted">{tr("Upload a CSV to pay many people at once. We check every row before anything is sent.")}</p>
+
+      <ol className="mb-6 flex items-center gap-3 text-sm" aria-label={tr("Steps")}>
+        {[tr("Upload"), tr("Review"), tr("Confirm")].map((label, i) => {
+          const n = i + 1;
+          const done = n < step;
+          const current = n === step;
+          return (
+            <li key={label} className="flex items-center gap-3">
+              <span className={cx("grid h-7 w-7 place-items-center rounded-full text-xs font-semibold", done || current ? "bg-p-accent text-p-accent-ink" : "bg-p-soft text-p-faint")}>
+                {done ? <CheckCircle2 className="h-4 w-4" /> : n}
+              </span>
+              <span className={cx("font-medium", current ? "text-p-fg" : "text-p-muted")}>{label}</span>
+              {i < 2 && <span className={cx("h-px w-10", done ? "bg-p-accent" : "bg-p-line")} />}
+            </li>
+          );
+        })}
+      </ol>
+
       <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => void read(e.target.files?.[0])} />
+
       {!rows ? (
         <button
           type="button"
           onClick={() => fileRef.current?.click()}
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => { e.preventDefault(); void read(e.dataTransfer.files?.[0]); }}
-          className="grid w-full place-items-center rounded-2xl border-2 border-dashed border-p-line bg-p-panel2 px-6 py-10 text-center hover:border-p-accent/50"
+          className="grid w-full place-items-center rounded-2xl border-2 border-dashed border-p-line bg-p-soft px-6 py-10 text-center transition hover:border-p-accent/50 focus:outline-none focus-visible:ring-4 focus-visible:ring-p-accent/20"
         >
           <FileSpreadsheet className="h-8 w-8 text-p-faint" />
           <span className="mt-3 text-sm font-medium">{tr("Choose or drop a CSV file")}</span>
           <span className="mt-1 text-xs text-p-muted">{tr("Up to 500 payouts. Every row is checked before anything is sent.")}</span>
         </button>
+      ) : confirming ? (
+        <div className="space-y-4">
+          <div className="rounded-2xl bg-p-soft p-5">
+            <p className="text-sm text-p-muted">{tr("You’re about to send")}</p>
+            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{rows.length} {tr("payouts")} · {money(withFees, "TZS")}</p>
+            <p className="mt-2 text-xs text-p-muted">{tr("Sent payouts can’t be reversed. The total comes out of your available balance.")}</p>
+          </div>
+          <p className="text-sm text-p-muted">{fileName}</p>
+        </div>
       ) : (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-medium text-p-fg">{fileName}</span>
-            <button className="text-xs text-p-muted underline" onClick={() => fileRef.current?.click()}>{tr("Choose another file")}</button>
+        <div className="space-y-4">
+          <div className="flex items-center gap-3 rounded-2xl border border-p-line bg-p-surface px-4 py-3">
+            <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-xl bg-p-green-soft text-p-green-ink"><FileSpreadsheet className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-medium">{fileName}</span>
+              <span className="block text-xs text-p-muted">{rows.length} {tr("rows")} · {rows.length - problems} {tr("ready")} · {problems} {tr("need fixing")}</span>
+            </span>
+            <button className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-p-muted hover:bg-p-soft hover:text-p-fg" onClick={() => fileRef.current?.click()}>
+              <RefreshCw className="h-3.5 w-3.5" /> {tr("Replace")}
+            </button>
           </div>
-          <div className="grid grid-cols-3 gap-2 text-center text-sm">
-            <div className="rounded-xl bg-p-panel2 py-2"><div className="font-semibold tabular-nums">{rows.length}</div><div className="text-xs text-p-muted">{tr("payouts")}</div></div>
-            <div className="rounded-xl bg-p-panel2 py-2"><div className="font-semibold tabular-nums">{money(total, "TZS")}</div><div className="text-xs text-p-muted">{tr("to recipients")}</div></div>
-            <div className="rounded-xl bg-p-panel2 py-2"><div className="font-semibold tabular-nums">{money(withFees, "TZS")}</div><div className="text-xs text-p-muted">{tr("with fees")}</div></div>
-          </div>
-          {problems > 0 && <p className="text-sm text-p-bad">{`${problems} row${problems === 1 ? "" : "s"} need fixing before you can send.`}</p>}
-          {withFees > balance && <p className="text-sm text-p-bad">{tr("This is more than your available balance.")}</p>}
-          <div className="max-h-64 overflow-auto rounded-xl border border-p-line">
-            <table className="w-full text-xs">
-              <thead className="sticky top-0 bg-p-panel"><tr><th className={th}>#</th><th className={th}>{tr("Recipient")}</th><th className={th}>{tr("To")}</th><th className={cx(th, "text-right")}>{tr("Amount")}</th></tr></thead>
+
+          <div className="max-h-72 overflow-auto rounded-2xl border border-p-line">
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-p-soft">
+                <tr>
+                  <th className={cx(th, "pl-4")}>{tr("Recipient")}</th>
+                  <th className={th}>{tr("Phone")}</th>
+                  <th className={cx(th, "text-right")}>{tr("Amount")}</th>
+                  <th className={cx(th, "pr-4")}>{tr("Check")}</th>
+                </tr>
+              </thead>
               <tbody>
                 {rows.map((r, i) => {
-                  const bad = r.problem || serverRows.find((s) => s.row === i + 1)?.error;
+                  const bad = r.problem || serverRows.find((x) => x.row === i + 1)?.error;
                   return (
-                    <tr key={i} className={bad ? "bg-p-bad/5" : ""}>
-                      <td className={cx(td, "text-p-faint")}>{i + 1}</td>
-                      <td className={td}>{r.recipient_name}{bad && <span className="block text-p-bad">{bad}</span>}</td>
-                      <td className={cx(td, "text-p-muted")}>{r.channel === "bank" ? `${bankName(r.bank_code)} · ${r.account_number}` : r.phone_number}</td>
-                      <td className={cx(td, "text-right tabular-nums")}>{Number.isFinite(r.amount_minor) ? money(r.amount_minor, "TZS") : "—"}</td>
+                    <tr key={i} className={cx("border-t border-p-line", bad && "bg-p-bad/5")}>
+                      <td className={cx(td, "pl-4 font-medium")}>{r.recipient_name}</td>
+                      <td className={cx(td, "text-p-muted tabular-nums")}>{r.channel === "bank" ? `${bankName(r.bank_code)} · ${r.account_number}` : maskNum(r.phone_number ?? "")}</td>
+                      <td className={cx(td, "text-right font-medium tabular-nums")}>{Number.isFinite(r.amount_minor) ? money(r.amount_minor, "TZS") : "—"}</td>
+                      <td className={cx(td, "pr-4")}>
+                        {bad ? <span className="rounded-full bg-p-bad/10 px-2.5 py-1 text-xs font-medium text-p-bad">{bad}</span> : <span className="rounded-full bg-p-good/10 px-2.5 py-1 text-xs font-medium text-p-good">{tr("Ready")}</span>}
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+
+          <dl className="space-y-2 border-t border-p-line pt-4 text-sm">
+            <div className="flex justify-between"><dt className="text-p-muted">{rows.length} {tr("payouts")}</dt><dd className="tabular-nums">{money(total, "TZS")}</dd></div>
+            <div className="flex justify-between"><dt className="text-p-muted">{tr("Fees")} ({money(fee, "TZS")} {tr("each")})</dt><dd className="tabular-nums">{money(fee * rows.length, "TZS")}</dd></div>
+            <div className="flex justify-between pt-1 text-base font-semibold"><dt>{tr("Total from balance")}</dt><dd className="tabular-nums">{money(withFees, "TZS")}</dd></div>
+          </dl>
+          {withFees > balance && <p className="text-sm text-p-bad">{tr("This is more than your available balance.")}</p>}
         </div>
       )}
-      {error && <p className="mt-3 rounded-xl border border-p-bad/30 bg-p-bad/10 px-3 py-2.5 text-sm">{error}</p>}
-      <p className="mt-4 text-xs text-p-faint">{tr("Columns: name, phone_or_account, bank_code (blank for mobile money), amount, note")}</p>
+
+      {error && <p className="mt-4 rounded-xl border border-p-bad/30 bg-p-bad/10 px-3 py-2.5 text-sm text-p-bad">{error}</p>}
+      {!rows && <p className="mt-4 text-xs text-p-faint">{tr("Columns: name, phone_or_account, bank_code (blank for mobile money), amount, note")}</p>}
     </Modal>
   );
 }
