@@ -8,7 +8,7 @@ function initial(): Theme {
     const saved = localStorage.getItem(KEY)
     if (saved === 'light' || saved === 'dark') return saved
   } catch { /* storage blocked */ }
-  return 'dark'
+  return 'light' // Figma default; users who picked dark keep it (saved choice above)
 }
 
 const Ctx = createContext<{ theme: Theme; toggle: () => void }>({ theme: 'light', toggle: () => {} })
