@@ -56,6 +56,12 @@ export function Button({ variant = "secondary", size = "md", className, ...p }: 
 
 /* ---------- Layout ---------- */
 
+/** PageHeader, or only its actions when the view sits inside a page that already has a title (tabs). */
+export function SectionHeader({ embedded, title, sub, actions }: { embedded?: boolean; title: string; sub?: string; actions?: ReactNode }) {
+  if (embedded) return actions ? <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div> : null;
+  return <PageHeader title={title} sub={sub} actions={actions} />;
+}
+
 export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">

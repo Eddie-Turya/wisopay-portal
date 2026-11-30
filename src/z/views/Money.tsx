@@ -7,7 +7,7 @@ import { compact, date, download, money, toCSV, toTZS, inUSD, usd } from "../dat
 import { dailySeries, useApi, useLive, useNetworkVolume } from "../live";
 import { AreaChart, BarList, Bars } from "../charts";
 import { ProviderMark } from "../ProviderMark";
-import { Button, Card, CurrencyCard, Drawer, Field, Input, Modal, NetworkDot, PageHeader, Segmented, Select, Stat, Status, cx, td, th, trHover, useToast } from "../ui";
+import { Button, Card, CurrencyCard, Drawer, Field, Input, Modal, NetworkDot, PageHeader, SectionHeader, Segmented, Select, Stat, Status, cx, td, th, trHover, useToast } from "../ui";
 import { api, ApiError } from "../api";
 import { useAccount } from "../account";
 
@@ -16,7 +16,7 @@ import { useAccount } from "../account";
 type SortKey = "country" | "balance";
 const dec2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
-export function Balances() {
+export function Balances({ embedded = false }: { embedded?: boolean }) {
   const { balances: bal, payments, payouts } = useLive();
   const [sort, setSort] = useState<{ k: SortKey; asc: boolean }>({ k: "country", asc: true });
   const [cur, setCur] = useState("all");
@@ -55,7 +55,8 @@ export function Balances() {
 
   return (
     <>
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title={tr("Balances")}
         sub={tr("One wallet per country and currency. Money stays in the currency it was paid in until you convert or pay it out.")}
         actions={
@@ -274,7 +275,7 @@ export function Balances() {
 
 /* ================= Settlements ================= */
 
-export function Settlements() {
+export function Settlements({ embedded = false }: { embedded?: boolean }) {
   const live = useLive();
   const { settlements, now, balances } = live;
   const toast = useToast();
@@ -288,7 +289,7 @@ export function Settlements() {
   const def = accounts.data?.data.find((a) => a.isDefault);
   const available = balances.reduce((s, b) => s + (b.currency === "TZS" ? b.available : 0), 0);
   const withdrawOpen = params.get("withdraw") === "1";
-  const setWithdrawOpen = (v: boolean) => router.replace(v ? "/portal/settlements?withdraw=1" : "/portal/settlements", { scroll: false });
+  const setWithdrawOpen = (v: boolean) => router.replace(v ? "/portal/balances?tab=withdrawals&withdraw=1" : "/portal/balances?tab=withdrawals", { scroll: false });
   const [amount, setAmount] = useState("");
   const [acctId, setAcctId] = useState("");
   const [note, setNote] = useState("");
@@ -329,7 +330,8 @@ export function Settlements() {
 
   return (
     <>
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title={tr("Settlements")}
         sub={tr("Withdraw your WisoPay balance to your bank or mobile money account.")}
         actions={

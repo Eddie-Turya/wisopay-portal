@@ -23,8 +23,8 @@ import { Shell } from './z/Shell'
 import { Login } from './z/views/Login'
 import { Home } from './z/views/Overview'
 import { Payments } from './z/views/Payments'
-import { Payouts } from './z/views/Payouts'
-import { Analytics, Balances, Settlements } from './z/views/Money'
+import { Analytics } from './z/views/Money'
+import { BalancesPayouts } from './z/views/BalancesPayouts'
 import { Customers } from './z/views/GetPaid'
 import { Developers, SettingsView } from './z/views/Account'
 import { Statements } from './z/views/Statements'
@@ -51,10 +51,10 @@ export default function App() {
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/payments" element={<Payments />} />
           <Route path="/payments/:id" element={<PaymentDetailPage />} />
-          <Route path="/payouts" element={<Payouts />} />
+          <Route path="/payouts" element={<Navigate to="/balances?tab=payouts" replace />} />
           <Route path="/disbursement" element={<Navigate to="/payouts" replace />} />
-          <Route path="/balances" element={<Balances />} />
-          <Route path="/settlements" element={<Settlements />} />
+          <Route path="/balances" element={<BalancesPayouts />} />
+          <Route path="/settlements" element={<Navigate to="/balances?tab=withdrawals" replace />} />
           <Route path="/statements" element={<Statements />} />
           <Route path="/collect" element={<CollectPage />} />
           <Route path="/payment-links" element={<PaymentLinksPage />} />

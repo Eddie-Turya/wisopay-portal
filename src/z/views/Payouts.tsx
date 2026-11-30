@@ -7,7 +7,7 @@ import { date, download, money, toCSV, type PayoutStatus } from "../data";
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
 import { BANKS, bankName } from "../banks";
-import { Avatar, Button, Card, Field, Input, Modal, PageHeader, Pagination, Segmented, Select, Stat, Status, cx, td, th, trHover, useToast } from "../ui";
+import { Avatar, Button, Card, Field, Input, Modal, Pagination, Segmented, Select, SectionHeader, Stat, Status, cx, td, th, trHover, useToast } from "../ui";
 
 const PER = 12;
 
@@ -25,7 +25,7 @@ function usePayoutOptions(reloadKey: unknown) {
   return o;
 }
 
-export function Payouts() {
+export function Payouts({ embedded = false }: { embedded?: boolean }) {
   const toast = useToast();
   const router = useRouter();
   const params = useSearchParams();
@@ -39,7 +39,7 @@ export function Payouts() {
   const [tick, setTick] = useState(0);
   const opts = usePayoutOptions(`${live.env}-${tick}`);
   const newOpen = params.get("new") === "1";
-  const setNewOpen = (v: boolean) => router.replace(v ? "/portal/payouts?new=1" : "/portal/payouts", { scroll: false });
+  const setNewOpen = (v: boolean) => router.replace(v ? "/portal/balances?tab=payouts&new=1" : "/portal/balances?tab=payouts", { scroll: false });
 
   const mode = isLive ? opts?.live : opts?.sandbox;
   const canSend = !!mode?.available;
@@ -62,7 +62,8 @@ export function Payouts() {
 
   return (
     <>
-      <PageHeader
+      <SectionHeader
+        embedded={embedded}
         title={tr("Payouts")}
         sub={tr("Send money from your balance to mobile wallets and bank accounts.")}
         actions={
