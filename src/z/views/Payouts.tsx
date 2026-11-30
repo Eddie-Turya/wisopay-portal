@@ -401,6 +401,7 @@ function BulkPayout({ open, onClose, fee, balance, onDone }: { open: boolean; on
 
   return (
     <Modal
+      wide
       open={open}
       onClose={() => { reset(); onClose(); }}
       title={tr("Bulk payout")}
