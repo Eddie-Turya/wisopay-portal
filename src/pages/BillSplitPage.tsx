@@ -290,14 +290,30 @@ export default function BillSplitPage() {
       {view === 'detail' && detail && (
         <div className="space-y-4">
           {/* Bill info */}
-          <div className="bg-p-panel rounded-xl border border-p-line p-5">
+          <div className="rounded-2xl border border-p-line bg-p-panel p-6 shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
             <div className="flex items-start justify-between mb-3">
               <div>
-                <h2 className="text-sm font-semibold text-p-fg">{detail.title}</h2>
+                <h2 className="text-[22px] font-semibold tracking-tight text-p-fg">{detail.title}</h2>
                 {detail.description && <p className="text-xs text-p-faint mt-0.5">{detail.description}</p>}
               </div>
               <StatusPill status={detail.status} />
             </div>
+            {(() => {
+              const total = Number(detail.total_amount_minor) || 0
+              const collected = (detail.participants ?? []).filter((x: any) => x.status === 'paid').reduce((sum: number, x: any) => sum + (Number(x.amount_minor) || 0), 0)
+              const pct = total ? Math.min(100, Math.round((collected / total) * 100)) : 0
+              return (
+                <div className="mb-5">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <p className="text-[17px] font-semibold tabular-nums text-p-fg">{fmt(collected)} collected</p>
+                    <p className="text-sm text-p-muted tabular-nums">of {fmt(total)}</p>
+                  </div>
+                  <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-p-soft">
+                    <div className="h-full rounded-full bg-p-accent" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              )
+            })()}
             <div className="flex flex-wrap gap-4 text-xs text-p-muted mb-4">
               <span>Total: <span className="font-semibold text-p-fg tabular-nums">{fmt(Number(detail.total_amount_minor))}</span></span>
               <span>{detail.participants?.length ?? 0} participants</span>
