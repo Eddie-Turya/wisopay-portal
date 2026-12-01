@@ -402,6 +402,9 @@ export async function api<T = unknown>(path: string, o: Opts = {}): Promise<T> {
       throw soon('This team action')
     }
 
+    case 'payment-methods': {
+      return R(await wiso('GET', '/payment-methods'))
+    }
     case 'sessions': {
       if (method === 'DELETE' && id) return R(await wiso('DELETE', `/sessions/${id}`))
       const r = await wiso('GET', '/sessions')

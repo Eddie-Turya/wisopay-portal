@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 
 import { useState } from "react";
 import Link, { useRouter, useSearchParams } from "../next";
-import { BookOpen, Bell, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Users, Webhook } from "lucide-react";
+import { BookOpen, Bell, CreditCard, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Users, Webhook } from "lucide-react";
 import { date } from "../data";
 import { api, ApiError } from "../api";
 import { useApi, useLive } from "../live";
@@ -361,7 +361,7 @@ function KeyRow({ label, hint, value, actions }: { label: string; hint: string; 
 
 /* ================= Settings ================= */
 
-type Tab = "business" | "team" | "accounts" | "notifications" | "security";
+type Tab = "business" | "team" | "accounts" | "methods" | "notifications" | "security";
 const ROLES = [
   ["ADMIN", "Admin"],
   ["VIEWER", "View only"],
@@ -379,6 +379,43 @@ const device = (ua: string | null) => {
   const br = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
   return `${os} · ${br}`;
 };
+
+/* Read-only: whether this business can take PawaPay (mobile money) payments, and where. */
+type PawaStatus = { pawapay: { available: boolean; platformOn: boolean; merchantOn: boolean; countries: { code: string; name: string; currencies: string[] }[] } };
+function PaymentMethodsPanel() {
+  const pm = useApi<PawaStatus>("/dashboard/payment-methods");
+  const p = pm.data?.pawapay;
+  return (
+    <Card title={tr("Payment methods")}>
+      {!p && !pm.error && <p className="text-sm text-p-muted">{tr("Loading…")}</p>}
+      {pm.error && <p className="text-sm text-p-muted">{tr("Could not load payment methods.")}</p>}
+      {p && (
+        <div className="space-y-3">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="text-sm font-medium text-p-fg">{tr("PawaPay · mobile money")}</p>
+              <p className="text-xs text-p-muted">{tr("Customers pay from their mobile wallet.")}</p>
+            </div>
+            <span className={cx("rounded-full px-2.5 py-1 text-xs font-medium", p.available ? "bg-p-good/10 text-p-good" : "bg-p-soft text-p-muted")}>
+              {p.available ? tr("Available") : tr("Not available")}
+            </span>
+          </div>
+          {p.available ? (
+            <p className="text-sm text-p-muted">
+              {tr("Countries")}: {p.countries.map((c) => `${c.name} (${c.currencies.join(", ")})`).join(" · ")}
+            </p>
+          ) : (
+            <p className="text-sm text-p-muted">
+              {p.merchantOn
+                ? tr("PawaPay is switched off on the platform right now.")
+                : tr("WisoPay still needs to approve PawaPay for your business. Contact support to ask.")}
+            </p>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export function SettingsView() {
   const toast = useToast();
@@ -419,6 +456,7 @@ export function SettingsView() {
           ["business", "Business", Landmark],
           ["team", "Team", Users],
           ["accounts", "Payout accounts", Landmark],
+          ["methods", "Payment methods", CreditCard],
           ["notifications", "Notifications", Bell],
           ["security", "Security", ShieldCheck],
         ] as const).map(([v, label, Icon]) => (
@@ -576,6 +614,8 @@ export function SettingsView() {
           )}
         </div>
       )}
+
+      {tab === "methods" && <PaymentMethodsPanel />}
 
       {tab === "notifications" && (
         <Card title={tr("Email & WhatsApp alerts")}>
