@@ -6,7 +6,7 @@ import { BookOpen, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldChec
 import { date } from "../data";
 import { api, ApiError } from "../api";
 import { useApi, useLive } from "../live";
-import { Avatar, Button, Card, CopyText, Drawer, Field, Input, Modal, PageHeader, Segmented, Select, Status, Toggle, cx, td, th, trHover, useToast } from "../ui";
+import { Avatar, Button, Card, CopyText, Drawer, Field, Input, Modal, PageHeader, Select, Status, Toggle, cx, td, th, trHover, useToast } from "../ui";
 import { usePortal } from "../Shell";
 import { BANKS, bankName } from "../banks";
 
@@ -402,19 +402,19 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title={tr("Settings")} sub={tr("Manage your business, team and security.")} />
-      <div className="mb-5 overflow-x-auto">
-        <Segmented
-          layoutId="set-tab"
-          value={tab}
-          onChange={setTab}
-          options={[
-            { value: "business", label: tr("Business") },
-            { value: "team", label: tr("Team") },
-            { value: "accounts", label: tr("Payout accounts") },
-            { value: "notifications", label: tr("Notifications") },
-            { value: "security", label: tr("Security") },
-          ]}
-        />
+      <div role="tablist" aria-label={tr("Settings")} className="mb-6 flex gap-7 overflow-x-auto border-b border-p-line">
+        {([
+          ["business", "Business"],
+          ["team", "Team"],
+          ["accounts", "Payout accounts"],
+          ["notifications", "Notifications"],
+          ["security", "Security"],
+        ] as const).map(([v, label]) => (
+          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
+            className={cx("-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-p-accent", tab === v ? "border-p-accent text-p-fg" : "border-transparent text-p-muted hover:text-p-fg")}>
+            {tr(label)}
+          </button>
+        ))}
       </div>
 
       {tab === "business" && (
