@@ -93,8 +93,8 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between">
-        <label className="text-sm font-semibold text-p-ink2">{label}</label>
-        {hint && <span className="text-xs text-p-faint">{hint}</span>}
+        <label className="text-[13px] font-medium text-p-fg">{label}</label>
+        {hint && <span className="text-xs text-p-muted">{hint}</span>}
       </div>
       {children}
     </div>
@@ -102,7 +102,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 }
 
 function inputCls(accent: string) {
-  return `w-full px-4 py-3 text-sm border border-p-line rounded-xl bg-p-panel placeholder:text-p-faint focus:outline-none focus:ring-2 ${accent} transition-all`
+  return `w-full h-12 px-4 text-sm border border-p-line rounded-xl bg-p-soft text-p-fg placeholder:text-p-faint focus:outline-none focus:border-p-accent focus:ring-4 focus:ring-p-accent/15 transition-all`
 }
 
 // ── Accent types ──────────────────────────────────────────────────────────────
@@ -268,7 +268,7 @@ function PushForm({ hook, accent, listId, buttonLabel, pushType }: {
       <button
         onClick={send}
         disabled={state === 'loading'}
-        className={`w-full flex items-center justify-center gap-2.5 py-3.5 text-sm font-bold text-white rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm hover:shadow-md active:scale-[0.99] bg-gradient-to-r ${accent.gradient}`}
+        className="w-full flex items-center justify-center gap-2.5 h-12 text-sm font-semibold text-p-accent-ink rounded-full bg-p-accent disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-[0_2px_8px_rgba(14,186,129,0.25)] hover:opacity-90 active:scale-[0.99]"
       >
         {state === 'loading'
           ? <><Loader2 size={16} className="animate-spin" /> Sending…</>
