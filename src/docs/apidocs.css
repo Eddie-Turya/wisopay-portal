@@ -204,3 +204,13 @@ html.dark .wd-req { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
   .wd-mobilenav { display: block; position: sticky; top: calc(var(--wd-top, 0px) + 8px); z-index: 5; }
   .wd-section:first-child .wd-prose h2 { font-size: 24px; }
 }
+
+/* "Copy all docs" */
+.wd-toolbar { display: flex; justify-content: flex-end; margin: 0 0 8px; }
+.wd-copyall {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; cursor: pointer;
+  border: 1px solid var(--wd-line); border-radius: 999px; background: var(--wd-bg); color: var(--wd-fg);
+  font: inherit; font-size: 13.5px; font-weight: 600; box-shadow: 0 2px 8px rgba(10, 20, 15, 0.04);
+}
+.wd-copyall:hover { border-color: var(--wd-muted); }
+.wd-copyall:focus-visible { outline: 2px solid #0eb981; outline-offset: 2px; }

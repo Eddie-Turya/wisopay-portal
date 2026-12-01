@@ -4,6 +4,7 @@
  * together. Everything here describes the API as it actually behaves; keep it that way.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { copyText, docsToMarkdown } from './docsMarkdown'
 import { Check, Copy } from 'lucide-react'
 import './apidocs.css'
 
@@ -73,6 +74,25 @@ function Code({ sample, title }: { sample: Sample; title?: string }) {
       </div>
       <pre><code>{shown}</code></pre>
     </div>
+  )
+}
+
+/** Copies the whole documentation as Markdown (paste into a document, an email or an AI assistant). */
+function CopyAllButton() {
+  const [state, setState] = useState<'idle' | 'done' | 'failed'>('idle')
+  return (
+    <button
+      type="button"
+      className="wd-copyall"
+      onClick={(e) => {
+        const main = e.currentTarget.closest('.wd')?.querySelector('.wd-main')
+        if (!main) return
+        void copyText(docsToMarkdown(main)).then((ok) => { setState(ok ? 'done' : 'failed'); setTimeout(() => setState('idle'), 2500) })
+      }}
+    >
+      {state === 'done' ? <Check size={15} /> : <Copy size={15} />}
+      <span aria-live="polite">{state === 'done' ? 'Copied all docs' : state === 'failed' ? 'Couldn’t copy' : 'Copy all docs'}</span>
+    </button>
   )
 }
 
@@ -708,6 +728,9 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
       </div>
 
       <main className="wd-main">
+        <div className="wd-toolbar">
+          <CopyAllButton />
+        </div>
         <Section
           id="introduction"
           title="WisoPay API"
