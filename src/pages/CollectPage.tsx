@@ -101,7 +101,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   )
 }
 
-function inputCls(accent: string) {
+function inputCls(_accent: string) {
   return `w-full h-12 px-4 text-sm border border-p-line rounded-xl bg-p-soft text-p-fg placeholder:text-p-faint focus:outline-none focus:border-p-accent focus:ring-4 focus:ring-p-accent/15 transition-all`
 }
 
