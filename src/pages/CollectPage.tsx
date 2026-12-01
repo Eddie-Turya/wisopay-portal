@@ -1,3 +1,4 @@
+import { tr } from '../z/i18n'
 import { useState, useRef, useEffect } from 'react'
 import { Layout } from '../components/Layout'
 import { api } from '../api'
@@ -635,84 +636,108 @@ export function CollectPage() {
       <div className="px-4 sm:px-8 py-8 max-w-3xl">
 
         {/* Page header */}
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-p-fg tracking-tight">Collect Payment</h1>
-          <p className="text-sm text-p-faint mt-1">Choose how you want to request money from a customer</p>
+        <div className="mb-7">
+          <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-p-fg">Collect a payment</h1>
+          <p className="text-[15px] text-p-muted mt-1.5">Ask a customer to pay you right now — by mobile money prompt, card or link.</p>
         </div>
 
         {mode === 'sandbox' && (
-          <div className="mb-6 rounded-2xl border border-amber-400/40 bg-amber-400/10 px-4 py-3 text-sm text-p-ink2">
+          <div className="mb-6 rounded-2xl border border-p-warn/30 bg-p-warn/10 px-4 py-3 text-sm text-p-ink2">
             <strong className="text-p-fg">Test mode is on.</strong> Nothing here is real: no prompt reaches the customer's phone, card pages are simulated, payment links are test links, and no money moves. Switch Test mode off (bottom left) to collect real payments.
           </div>
         )}
 
         {/* Method selector */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-7">
           {METHODS.map(m => {
             const isActive = method === m.id
             return (
               <button
                 key={m.id}
                 onClick={() => setMethod(m.id)}
-                className={`relative flex flex-col items-start gap-2.5 p-4 rounded-2xl border-2 text-left transition-all duration-150 ${
+                className={`relative flex flex-col items-start gap-3 p-5 rounded-2xl border text-left transition-all duration-150 focus:outline-none focus-visible:ring-4 focus-visible:ring-p-accent/20 ${
                   isActive
-                    ? 'border-transparent bg-p-panel shadow-lg ring-1 ring-black/5'
-                    : 'border-p-line bg-p-panel hover:border-p-line hover:shadow-sm'
+                    ? 'border-p-accent/50 bg-p-green-soft shadow-[0_2px_8px_rgba(14,186,129,0.12)]'
+                    : 'border-p-line bg-p-panel hover:bg-p-soft/60'
                 }`}
               >
-                {isActive && (
-                  <div className={`absolute inset-x-0 top-0 h-0.5 rounded-t-[14px] bg-gradient-to-r ${m.gradient}`} />
-                )}
-
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
+                <div className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${
                   isActive
-                    ? `bg-gradient-to-br ${m.gradient} text-white shadow-sm`
-                    : 'bg-p-panel2 text-p-muted'
+                    ? 'bg-p-accent text-p-accent-ink'
+                    : 'bg-p-soft text-p-muted'
                 }`}>
                   {m.icon}
                 </div>
 
                 <div className="min-w-0 w-full">
-                  <p className={`text-xs font-bold leading-tight ${isActive ? 'text-p-fg' : 'text-p-ink2'}`}>
+                  <p className={`text-[15px] font-semibold leading-tight ${isActive ? 'text-p-fg' : 'text-p-ink2'}`}>
                     {m.label}
                   </p>
-                  <p className="text-xs text-p-faint mt-0.5 leading-tight hidden sm:block">{m.sublabel}</p>
+                  <p className="text-xs text-p-muted mt-1 leading-tight hidden sm:block">{m.sublabel}</p>
                 </div>
               </button>
             )
           })}
         </div>
 
-        {/* Main card */}
-        <div className="bg-p-panel rounded-2xl border border-p-line shadow-sm overflow-hidden">
-          {/* Card header */}
-          <div className="px-7 pt-7 pb-6 border-b border-p-line">
-            <div className="flex items-start gap-4">
-              <div className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 text-white shadow-sm bg-gradient-to-br ${active.gradient}`}>
-                {active.icon}
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          {/* Form card */}
+          <div className="bg-p-panel rounded-2xl border border-p-line shadow-[0_2px_8px_rgba(10,20,15,0.04)] overflow-hidden">
+            <div className="px-7 pt-6 pb-5">
+              <div className="flex items-start gap-3.5">
+                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-p-green-soft text-p-green-ink">
+                  {active.icon}
+                </div>
+                <div>
+                  <h2 className="text-[17px] font-semibold text-p-fg">{method === 'ussd' ? 'Send a USSD prompt' : active.label}</h2>
+                  <p className="text-sm text-p-muted mt-0.5 leading-relaxed">{active.desc}</p>
+                </div>
               </div>
-              <div>
-                <h2 className="text-base font-bold text-p-fg">{active.label}</h2>
-                <p className="text-sm text-p-faint mt-0.5 leading-relaxed">{active.desc}</p>
-              </div>
+            </div>
+            <div className="px-7 pb-7 pt-1">
+              {method === 'ussd' && (
+                <PushForm hook={ussdHook} accent={ACCENTS.ussd} listId="contacts-ussd" buttonLabel="Send payment request" pushType="ussd" />
+              )}
+              {method === 'pesa' && (
+                <PushForm hook={pesaHook} accent={ACCENTS.pesa} listId="contacts-pesa" buttonLabel="Send payment request" pushType="pesa" />
+              )}
+              {method === 'card' && (
+                <CardForm mode={mode} />
+              )}
+              {method === 'link' && (
+                <LinkForm mode={mode} />
+              )}
             </div>
           </div>
 
-          {/* Card body */}
-          <div className="px-7 py-7">
-            {method === 'ussd' && (
-              <PushForm hook={ussdHook} accent={ACCENTS.ussd} listId="contacts-ussd" buttonLabel="Send USSD Request" pushType="ussd" />
+          {/* Customer preview (Figma: "What your customer sees") */}
+          <aside className="bg-p-panel rounded-2xl border border-p-line shadow-[0_2px_8px_rgba(10,20,15,0.04)] p-6">
+            <h2 className="text-[17px] font-semibold text-p-fg">What your customer sees</h2>
+            {(method === 'ussd' || method === 'pesa') ? (
+              <>
+                <div className="mt-5 mx-auto w-[220px] h-[300px] rounded-[30px] bg-[#0c1411] p-4 flex flex-col justify-center">
+                  <div className="rounded-2xl bg-white/95 p-4 text-[12px] leading-relaxed text-[#0c1411]">
+                    <p>WisoPay: {method === 'ussd' ? 'Confirm this payment on your phone.' : 'Approve this payment in the Selcom Pesa app.'}</p>
+                    <div className="mt-3 h-8 rounded-md border border-[#e6e9e6] px-2 flex items-center text-[#8c9792]">••••</div>
+                    <div className="mt-3 flex justify-between text-[#07875e] font-medium"><span>Cancel</span><span>Send</span></div>
+                  </div>
+                </div>
+                <div className="mt-5 flex items-start gap-3 rounded-xl bg-p-warn/10 px-4 py-3">
+                  <span className="mt-0.5 text-p-warn">◷</span>
+                  <div className="text-sm">
+                    <p className="font-medium text-p-fg">{tr('Waiting for the customer')}</p>
+                    <p className="text-xs text-p-muted mt-0.5">{tr('Prompts stay open for about 3–5 minutes. We update this page live.')}</p>
+                  </div>
+                </div>
+              </>
+            ) : (
+              <p className="mt-4 text-sm text-p-muted leading-relaxed">
+                {method === 'card'
+                  ? "Your customer enters their card details on Selcom's secure page. WisoPay never sees the card number."
+                  : 'Share the link by WhatsApp, SMS or email. It opens on any phone or computer and expires after the time you choose.'}
+              </p>
             )}
-            {method === 'pesa' && (
-              <PushForm hook={pesaHook} accent={ACCENTS.pesa} listId="contacts-pesa" buttonLabel="Send Pesa Push" pushType="pesa" />
-            )}
-            {method === 'card' && (
-              <CardForm mode={mode} />
-            )}
-            {method === 'link' && (
-              <LinkForm mode={mode} />
-            )}
-          </div>
+          </aside>
         </div>
 
         {/* Footer tip */}
