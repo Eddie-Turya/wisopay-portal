@@ -2,12 +2,11 @@ import { tr } from "../i18n";
 
 import Link, { useRouter, useSearchParams } from "../next";
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowLeftRight, ArrowUp, ArrowUpDown, ArrowUpFromLine, CalendarClock, Download, Landmark, Pencil, Plus, Smartphone, X } from "lucide-react";
-import { compact, date, download, money, toCSV, toTZS, inUSD, usd } from "../data";
-import { dailySeries, useApi, useLive, useNetworkVolume } from "../live";
-import { AreaChart, BarList, Bars } from "../charts";
+import { ArrowDown, ArrowLeftRight, ArrowRight, ArrowUp, ArrowUpDown, ArrowUpFromLine, CalendarClock, Download, Landmark, Pencil, Plus, Smartphone, X } from "lucide-react";
+import { date, download, money, toCSV, toTZS, inUSD, usd } from "../data";
+import { useApi, useLive } from "../live";
 import { ProviderMark } from "../ProviderMark";
-import { Button, Card, CurrencyCard, Drawer, Field, Input, Modal, NetworkDot, PageHeader, SectionHeader, Segmented, Select, Stat, Status, cx, td, th, trHover, useToast } from "../ui";
+import { Avatar, Button, Card, CurrencyCard, Drawer, Field, Input, Modal, NetworkDot, PageHeader, SectionHeader, Select, Stat, Status, cx, td, th, trHover, useToast } from "../ui";
 import { api, ApiError } from "../api";
 import { useAccount } from "../account";
 
@@ -534,66 +533,216 @@ export function Settlements({ embedded = false }: { embedded?: boolean }) {
 
 /* ================= Analytics ================= */
 
+/* Figma "W3 · Analytics" (89:5846). Everything is computed from the live payments and payouts already loaded. */
+type Range = "7" | "30" | "90" | "365";
+const RANGE_OPTS: { value: Range; label: string }[] = [
+  { value: "7", label: "7d" },
+  { value: "30", label: "30d" },
+  { value: "90", label: "90d" },
+  { value: "365", label: "12m" },
+];
+const DAYS_OF_WEEK = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const HOURS = Array.from({ length: 16 }, (_, i) => i + 6); // 06:00 to 21:00 East Africa Time
+
 export function Analytics() {
   const { payments, payouts, now, env } = useLive();
-  const [range, setRange] = useState<"30" | "90">("30");
+  const [range, setRange] = useState<Range>("30");
   const days = Number(range);
   const start = now - days * 86_400_000;
-  const inRange = payments.filter((p) => p.createdAt >= start);
-  const series = useMemo(() => dailySeries(payments, payouts, days, "collections", now), [payments, payouts, days, now]);
+  const prevStart = start - days * 86_400_000;
+  const inRange = useMemo(() => payments.filter((p) => p.createdAt >= start), [payments, start]);
+  const prevRange = useMemo(() => payments.filter((p) => p.createdAt >= prevStart && p.createdAt < start), [payments, prevStart, start]);
+  const okOf = (xs: typeof payments) => xs.filter((p) => p.status === "succeeded");
+  const gross = okOf(inRange).reduce((s, p) => s + p.amount, 0);
+  const grossPrev = okOf(prevRange).reduce((s, p) => s + p.amount, 0);
+  const fees = okOf(inRange).reduce((s, p) => s + (p.fee || 0), 0);
+  const attempted = inRange.filter((p) => p.status === "succeeded" || p.status === "failed");
+  const successRate = attempted.length ? (okOf(attempted).length / attempted.length) * 100 : 0;
+  const change = grossPrev ? ((gross - grossPrev) / grossPrev) * 100 : null;
 
-  const success = useMemo(() => {
-    return series.map((d, i) => {
-      const s = d.t - 86_400_000 + 1;
-      const day = payments.filter((p) => p.createdAt > s && p.createdAt <= d.t + 1 && p.status !== "refunded");
-      const ok = day.filter((p) => p.status === "succeeded").length;
-      return { label: series[i] ? new Date(d.t).toUTCString().slice(5, 11) : "", v: day.length ? (ok / day.length) * 100 : 0 };
-    });
-  }, [series, payments]);
-
-  const sum = (f: (p: (typeof payments)[number]) => boolean) => inRange.filter((p) => p.status === "succeeded" && f(p)).reduce((s, p) => s + inUSD(p.amount, p.currency), 0);
-  const total = sum(() => true);
-  const netVolume = useNetworkVolume(days);
-  const customers = useApi<{ data: { last: number }[] }>("/dashboard/customers", env);
-
-  const REASON: Record<string, string> = { PAYMENT_NOT_APPROVED: "Customer declined the prompt", INSUFFICIENT_BALANCE: "Insufficient balance", INVALID_PHONE_NUMBER: "Invalid phone number", NOT_FOUND_AT_PROVIDER: "Not received by the operator", UNKNOWN_ERROR: "Operator error" };
-  const failed = inRange.filter((p) => p.status === "failed");
-  const failCounts = new Map<string, number>();
-  for (const p of failed) {
-    const raw = (p as typeof p & { raw?: { status: string; failure: { code: string } | null } }).raw;
-    const k = raw?.status === "EXPIRED" ? "Prompt timed out" : (REASON[raw?.failure?.code ?? ""] ?? raw?.failure?.code ?? "Other");
-    failCounts.set(k, (failCounts.get(k) ?? 0) + 1);
+  const byPhone = new Map<string, { n: number; total: number; name: string; network: string }>();
+  for (const p of okOf(inRange)) {
+    const cur = byPhone.get(p.phone) ?? { n: 0, total: 0, name: p.customer, network: p.network };
+    cur.n += 1; cur.total += p.amount; byPhone.set(p.phone, cur);
   }
-  const failReasons = [...failCounts].map(([label, n]) => ({ label, value: Math.round((n / failed.length) * 100) })).sort((a, b) => b.value - a.value);
+  const repeatShare = byPhone.size ? ([...byPhone.values()].filter((c) => c.n > 1).length / byPhone.size) * 100 : 0;
+  const topCustomers = [...byPhone.values()].sort((x, y) => y.total - x.total).slice(0, 4);
+
+  // Money in vs money out, per week of the range (last 12 weeks at most)
+  const weeks = Math.min(12, Math.max(1, Math.ceil(days / 7)));
+  const weekMs = (days / weeks) * 86_400_000;
+  const weekly = Array.from({ length: weeks }, (_, i) => {
+    const from = start + i * weekMs;
+    const to = from + weekMs;
+    const inW = (t: number) => t >= from && t < to;
+    return {
+      label: `W${i + 1}`,
+      inAmt: okOf(payments).filter((p) => inW(p.createdAt)).reduce((s, p) => s + p.amount, 0),
+      outAmt: payouts.filter((p) => p.status === "paid" && inW(p.createdAt)).reduce((s, p) => s + p.amount, 0),
+    };
+  });
+  const weekMax = Math.max(1, ...weekly.map((w) => Math.max(w.inAmt, w.outAmt)));
+
+  // Success rate by network
+  const netStats = new Map<string, { n: number; ok: number }>();
+  for (const p of attempted) {
+    const cur = netStats.get(p.network) ?? { n: 0, ok: 0 };
+    cur.n += 1; if (p.status === "succeeded") cur.ok += 1; netStats.set(p.network, cur);
+  }
+  const networks = [...netStats.entries()].sort((x, y) => y[1].n - x[1].n).slice(0, 5);
+
+  // When customers pay: day of week × hour, East Africa Time
+  const grid: number[][] = Array.from({ length: 7 }, () => Array(HOURS.length).fill(0));
+  for (const p of okOf(inRange)) {
+    const eat = new Date(p.createdAt + 3 * 3_600_000);
+    const dow = (eat.getUTCDay() + 6) % 7;
+    const hIdx = HOURS.indexOf(eat.getUTCHours());
+    if (hIdx >= 0) grid[dow][hIdx] += 1;
+  }
+  const cellMax = Math.max(1, ...grid.flat());
+  let busiest: { d: number; h: number; n: number } | null = null;
+  grid.forEach((row, d) => row.forEach((n, h) => { if (n > 0 && (!busiest || n > busiest.n)) busiest = { d, h, n }; }));
+
+  const exportCSV = () =>
+    download("wisopay-analytics.csv", toCSV(weekly.map((w) => ({ week: w.label, money_in: w.inAmt, money_out: w.outAmt }))));
 
   return (
     <>
-      <PageHeader title={tr("Analytics")} sub={tr("Understand how, where and when your customers pay.")} actions={<Segmented layoutId="an-range" value={range} onChange={setRange} options={[{ value: "30", label: tr("30 days") }, { value: "90", label: tr("90 days") }]} />} />
+      <PageHeader
+        title={tr("Analytics")}
+        sub={tr("Understand how, where and when your customers pay you.")}
+        actions={
+          <>
+            <div role="tablist" aria-label={tr("Range")} className="flex gap-1 rounded-full bg-p-soft p-1">
+              {RANGE_OPTS.map((o) => (
+                <button key={o.value} role="tab" aria-selected={range === o.value} onClick={() => setRange(o.value)}
+                  className={cx("rounded-full px-4 py-1.5 text-sm font-medium transition", range === o.value ? "bg-p-surface text-p-fg shadow-[0_1px_2px_rgba(10,20,15,0.08)]" : "text-p-muted hover:text-p-fg")}>{o.label}</button>
+              ))}
+            </div>
+            <Button onClick={exportCSV}><Download className="h-4 w-4" /> {tr("Export report")}</Button>
+          </>
+        }
+      />
 
-      <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat label={tr("Gross volume")} value={`${usd(total)}`} />
-        <Stat label={tr("Successful payments")} value={inRange.filter((p) => p.status === "succeeded").length.toLocaleString("en-US")} />
-        <Stat label={tr("Unique customers")} value={customers.data ? customers.data.data.filter((c) => c.last >= start).length.toLocaleString("en-US") : "—"} />
-        <Stat label={tr("Failed payments")} value={inRange.filter((p) => p.status === "failed").length.toLocaleString("en-US")} />
+      <div className="mb-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <Tile label={tr("Gross volume")} value={money(gross, "TZS")} sub={change === null ? tr("No earlier period to compare") : `${change >= 0 ? "+" : ""}${change.toFixed(1)}% ${tr("vs previous")} ${days} ${tr("days")}`} />
+        <Tile label={tr("Net after fees")} value={money(gross - fees, "TZS")} sub={`${tr("fees")} ${money(fees, "TZS")}`} />
+        <Tile label={tr("Success rate")} value={attempted.length ? `${successRate.toFixed(1)}%` : "—"} sub={`${okOf(attempted).length} ${tr("of")} ${attempted.length} ${tr("payments")}`} />
+        <Tile label={tr("Repeat customers")} value={byPhone.size ? `${Math.round(repeatShare)}%` : "—"} sub={tr("paid more than once")} />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        <Card title={tr("Gross volume")}>
-          <AreaChart data={series} height={220} />
-        </Card>
-        <Card title={tr("Daily success rate")}>
-          <Bars data={success} height={220} min={Math.max(0, Math.min(...success.map((s) => s.v)) - 10)} />
-          <p className="mt-3 text-xs text-p-faint">{tr("Share of payment attempts that succeeded each day.")}</p>
-        </Card>
-        <Card title={tr("Volume by network")}>
-          {(netVolume ?? []).length ? <BarList items={(netVolume ?? []).map((n) => ({ label: n.label, value: n.value, dot: <NetworkDot name={n.label} /> })).sort((a, b) => b.value - a.value).slice(0, 8)} format={(v) => `${compact(v)} · ${((v / ((netVolume ?? []).reduce((s, n) => s + n.value, 0) || 1)) * 100).toFixed(0)}%`} /> : <p className="py-8 text-center text-sm text-p-muted">{netVolume === null ? tr("Loading…") : tr("No successful payments in this period.")}</p>}
-        </Card>
-        <Card title={tr("Why payments fail")}>
-          {failReasons.length ? <BarList items={failReasons} format={(v) => `${v}%`} /> : <p className="py-8 text-center text-sm text-p-muted">{tr("No failed payments in this period.")}</p>}
-          <p className="mt-4 text-xs text-p-faint">{tr("Tip: payment links with clear amounts reduce cancelled prompts by about a third.")}</p>
-        </Card>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Panel title={tr("Money in vs money out")} sub={tr("Collections and payouts per week")} action={
+          <div className="flex items-center gap-4 text-xs text-p-muted">
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-p-accent" />{tr("Collections")}</span>
+            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm bg-p-accent/25" />{tr("Payouts")}</span>
+          </div>
+        }>
+          <div className="flex h-56 items-end gap-3 px-2 pb-2">
+            {weekly.map((w) => (
+              <div key={w.label} className="flex h-full flex-1 flex-col justify-end">
+                <div className="flex flex-1 items-end justify-center gap-1.5">
+                  <span title={`${tr("Collections")} ${money(w.inAmt, "TZS")}`} className="w-3 rounded-t-md bg-p-accent" style={{ height: `${(w.inAmt / weekMax) * 100}%` }} />
+                  <span title={`${tr("Payouts")} ${money(w.outAmt, "TZS")}`} className="w-3 rounded-t-md bg-p-accent/25" style={{ height: `${(w.outAmt / weekMax) * 100}%` }} />
+                </div>
+                <span className="mt-2 text-center text-xs text-p-faint">{w.label}</span>
+              </div>
+            ))}
+          </div>
+        </Panel>
+
+        <Panel title={tr("Success rate by network")} sub={tr("Share of payments that completed")}>
+          <ul className="divide-y divide-p-line">
+            {networks.length === 0 && <li className="px-6 py-10 text-center text-sm text-p-muted">{tr("No payments in this period.")}</li>}
+            {networks.map(([name, st]) => (
+              <li key={name} className="flex items-center justify-between px-6 py-3.5 text-sm">
+                <span className="flex items-center gap-2.5"><NetworkDot name={name} />{name}</span>
+                <span className="flex items-center gap-4 tabular-nums">
+                  <span className="text-p-faint">{st.n} {tr("payments")}</span>
+                  <span className="font-semibold">{((st.ok / st.n) * 100).toFixed(1)}%</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
       </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <Panel title={tr("When customers pay")} sub={tr("Payments by day and hour · darker means busier")}>
+          <div className="overflow-x-auto px-6 pb-6">
+            <div className="inline-grid gap-1" style={{ gridTemplateColumns: `44px repeat(${HOURS.length}, 22px)` }}>
+              {grid.map((row, d) => (
+                <FragmentRow key={d} label={tr(DAYS_OF_WEEK[d])}>
+                  {row.map((n, h) => (
+                    <span key={h} title={`${DAYS_OF_WEEK[d]} ${String(HOURS[h]).padStart(2, "0")}:00 · ${n}`}
+                      className="h-[22px] w-[22px] rounded-[5px]" style={{ background: n ? `rgba(14,186,129,${0.15 + 0.85 * (n / cellMax)})` : "rgb(var(--pc-panel2))" }} />
+                  ))}
+                </FragmentRow>
+              ))}
+            </div>
+            <p className="mt-4 text-xs text-p-faint">
+              {busiest ? `${tr("Busiest")}: ${tr(DAYS_OF_WEEK[(busiest as { d: number }).d])} ${String(HOURS[(busiest as { h: number }).h]).padStart(2, "0")}:00` : tr("No successful payments in this period.")}
+            </p>
+          </div>
+        </Panel>
+
+        <Panel title={tr("Top customers")} sub={`${tr("By amount paid")} · ${days} ${tr("days")}`} action={<Link href="/portal/customers" className="flex items-center gap-1.5 text-sm font-medium text-p-muted hover:text-p-fg">{tr("All customers")} <ArrowRight className="h-3.5 w-3.5" /></Link>}>
+          <ul className="divide-y divide-p-line">
+            {topCustomers.length === 0 && <li className="px-6 py-10 text-center text-sm text-p-muted">{tr("No payments in this period.")}</li>}
+            {topCustomers.map((c) => (
+              <li key={c.name + c.total} className="flex items-center justify-between gap-3 px-6 py-3.5 text-sm">
+                <span className="flex min-w-0 items-center gap-3">
+                  <Avatar name={c.name} />
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{c.name}</span>
+                    <span className="block truncate text-xs text-p-faint">{c.network}</span>
+                  </span>
+                </span>
+                <span className="text-right tabular-nums">
+                  <span className="block text-xs text-p-faint">{c.n} {tr("payments")}</span>
+                  <span className="font-semibold">{money(c.total, "TZS")}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </Panel>
+      </div>
+      {env === "sandbox" && <p className="mt-4 text-xs text-p-faint">{tr("Test data is shown here. Live analytics appear once your account is live.")}</p>}
     </>
+  );
+}
+
+function FragmentRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <>
+      <span className="flex items-center text-xs text-p-faint">{label}</span>
+      {children}
+    </>
+  );
+}
+
+function Tile({ label, value, sub }: { label: string; value: string; sub: string }) {
+  return (
+    <section className="rounded-2xl border border-p-line bg-p-panel p-5 shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
+      <p className="text-[13px] text-p-muted">{label}</p>
+      <p className="mt-2 text-[24px] font-semibold tracking-tight tabular-nums text-p-fg">{value}</p>
+      <p className="mt-1 text-xs text-p-faint">{sub}</p>
+    </section>
+  );
+}
+
+function Panel({ title, sub, action, children }: { title: string; sub?: string; action?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
+      <header className="flex items-start justify-between gap-3 px-6 pt-5 pb-4">
+        <div>
+          <h2 className="text-[17px] font-semibold">{title}</h2>
+          {sub && <p className="mt-0.5 text-[13px] text-p-muted">{sub}</p>}
+        </div>
+        {action}
+      </header>
+      {children}
+    </section>
   );
 }
 
