@@ -202,7 +202,7 @@ export function Statements() {
                 {summaryRows(s).map(([k, v, strong]) => (
                   <div key={String(k)} className="flex items-center justify-between py-3">
                     <dt className={cx(strong ? "font-semibold" : "text-p-muted")}>{String(k)}</dt>
-                    <dd className={cx("tabular-nums", strong && "text-base font-semibold")}>{money(Number(v), "TZS")}</dd>
+                    <dd className={cx("tabular-nums", strong && "text-base font-semibold")}>{money(Number(v) || 0, "TZS")}</dd>
                   </div>
                 ))}
               </dl>
@@ -230,7 +230,7 @@ export function Statements() {
                   {summaryRows(s).map(([k, v, strong]) => (
                     <div key={String(k)} className="flex justify-between py-2">
                       <dt className={cx(strong ? "font-semibold" : "text-p-muted")}>{String(k)}</dt>
-                      <dd className="tabular-nums">{money(Number(v), "TZS")}</dd>
+                      <dd className="tabular-nums">{money(Number(v) || 0, "TZS")}</dd>
                     </div>
                   ))}
                 </dl>
