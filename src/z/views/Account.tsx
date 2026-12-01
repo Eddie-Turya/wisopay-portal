@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 
 import { useState } from "react";
 import Link, { useRouter, useSearchParams } from "../next";
-import { BookOpen, Code2, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Webhook } from "lucide-react";
+import { BookOpen, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Webhook } from "lucide-react";
 import { date } from "../data";
 import { api, ApiError } from "../api";
 import { useApi, useLive } from "../live";
@@ -65,22 +65,22 @@ export function Developers() {
         title={tr("Developers")}
         sub={tr("Keys, webhooks and request logs for your integration.")}
         actions={
-          <div className="flex gap-2">
-            <Link href="/portal/docs">
-              <Button>
-                <BookOpen className="h-4 w-4" /> {tr("API docs")}
-              </Button>
-            </Link>
-            <Link href="/portal/playground">
-              <Button>
-                <Code2 className="h-4 w-4" /> {tr("Playground")}
-              </Button>
-            </Link>
-          </div>
+          <Link href="/portal/docs">
+            <Button>
+              <BookOpen className="h-4 w-4" /> {tr("API docs")}
+            </Button>
+          </Link>
         }
       />
-      <div className="mb-5">
-        <Segmented layoutId="dev-tab" value={tab} onChange={setTab} options={[{ value: "keys", label: tr("API keys") }, { value: "webhooks", label: tr("Webhooks") }, { value: "logs", label: tr("Logs") }]} />
+      <div role="tablist" aria-label={tr("Developers")} className="mb-6 flex gap-7 overflow-x-auto border-b border-p-line">
+        {([["keys", "API keys"], ["webhooks", "Webhooks"], ["logs", "Logs"]] as const).map(([v, label]) => (
+          <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
+            className={cx("-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition", tab === v ? "border-p-accent text-p-fg" : "border-transparent text-p-muted hover:text-p-fg")}>
+            {tr(label)}
+          </button>
+        ))}
+        <Link href="/portal/playground" className="-mb-px whitespace-nowrap border-b-2 border-transparent pb-3 text-sm font-medium text-p-muted hover:text-p-fg">{tr("Playground")}</Link>
+        <Link href="/portal/docs" className="-mb-px whitespace-nowrap border-b-2 border-transparent pb-3 text-sm font-medium text-p-muted hover:text-p-fg">{tr("Docs")}</Link>
       </div>
 
       {tab === "keys" && (
@@ -122,17 +122,7 @@ export function Developers() {
               ))}
             </div>
           </Card>
-          <Card title={tr("Quick start")}>
-            <pre className="overflow-x-auto rounded-xl bg-[#0c0c0e] p-4 font-mono text-[12px] leading-5 text-[#e4e4e7]">
-              {`curl ${base}/v1/payments/pesa-push \\
-  -H "Authorization: Bearer ${active[0]?.keyId ?? `dpay_${envName}_…`}…" \\
-  -H "Content-Type: application/json" \\
-  -d '{"amount":45000,"currency":"TZS",
-       "phone":"255754123456",
-       "reference":"ORDER-1001"}'`}
-            </pre>
-            <p className="mt-3 text-xs text-p-faint">{testMode ? tr("Sandbox payments complete instantly — no USSD prompt, no real money.") : tr("Live keys move real money.")}</p>
-          </Card>
+          <QuickStart base={base} keyHint={`${active[0]?.keyId ?? `dpay_${envName}`}…`} testMode={testMode} />
         </div>
       )}
 
@@ -345,15 +335,15 @@ export function Developers() {
 
 function KeyRow({ label, hint, value, actions }: { label: string; hint: string; value: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <div className="rounded-xl border border-p-line p-4">
+    <div className="rounded-2xl border border-p-line bg-p-panel p-5 shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-2 text-sm font-medium">
+        <p className="flex items-center gap-2 text-[15px] font-semibold">
           <KeyRound className="h-4 w-4 text-p-faint" /> {label}
         </p>
         <div className="flex gap-1">{actions}</div>
       </div>
-      <div className="mt-2 rounded-lg bg-p-panel2 px-3 py-2">{value}</div>
-      <p className="mt-2 text-xs text-p-faint">{hint}</p>
+      <div className="mt-3 flex items-center gap-2 rounded-xl bg-p-soft px-4 py-3">{value}</div>
+      <p className="mt-2.5 text-xs text-p-faint">{hint}</p>
     </div>
   );
 }
@@ -846,5 +836,36 @@ function PasswordCard() {
         </div>
       </form>
     </Card>
+  );
+}
+
+/** Figma "Quick start": one request in four languages. The key is masked; the base URL is api.wisopay.io. */
+function QuickStart({ base, keyHint, testMode }: { base: string; keyHint: string; testMode: boolean }) {
+  const [lang, setLang] = useState<"curl" | "node" | "php" | "python">("curl");
+  const body = '{"amount_minor": 45000, "currency": "TZS", "phone_number": "255754123456", "merchant_reference": "ORDER-1001"}';
+  const samples: Record<typeof lang, string> = {
+    curl: `curl ${base}/v1/payments \\\n  -H "Authorization: Bearer ${keyHint}" \\\n  -H "Content-Type: application/json" \\\n  -d '${body}'`,
+    node: `await fetch("${base}/v1/payments", {\n  method: "POST",\n  headers: { Authorization: "Bearer ${keyHint}", "Content-Type": "application/json" },\n  body: JSON.stringify(${body.replace(/"(\w+)":/g, "$1:")}),\n});`,
+    php: `$ch = curl_init("${base}/v1/payments");\ncurl_setopt_array($ch, [\n  CURLOPT_POST => true,\n  CURLOPT_HTTPHEADER => ["Authorization: Bearer ${keyHint}", "Content-Type: application/json"],\n  CURLOPT_POSTFIELDS => '${body}',\n]);`,
+    python: `import requests\nrequests.post("${base}/v1/payments",\n  headers={"Authorization": "Bearer ${keyHint}"},\n  json=${body.replace(/"(\w+)":/g, "\"$1\":")})`,
+  };
+  return (
+    <section className="rounded-2xl border border-p-line bg-p-panel p-6 shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
+      <h2 className="text-[17px] font-semibold">Quick start</h2>
+      <p className="mt-0.5 text-[13px] text-p-muted">Charge a customer in one request</p>
+      <div role="tablist" aria-label="Language" className="mt-4 flex w-fit gap-1 rounded-full bg-p-soft p-1">
+        {(["curl", "node", "php", "python"] as const).map((l) => (
+          <button key={l} role="tab" aria-selected={lang === l} onClick={() => setLang(l)}
+            className={cx("rounded-full px-3.5 py-1.5 text-sm font-medium transition", lang === l ? "bg-p-surface text-p-fg shadow-[0_1px_2px_rgba(10,20,15,0.08)]" : "text-p-muted hover:text-p-fg")}>
+            {l === "curl" ? "cURL" : l === "node" ? "Node" : l === "php" ? "PHP" : "Python"}
+          </button>
+        ))}
+      </div>
+      <div className="mt-4 overflow-hidden rounded-2xl bg-[#0c1411]">
+        <p className="px-5 pt-4 font-mono text-[11px] text-white/50">POST /v1/payments</p>
+        <pre className="overflow-x-auto px-5 pt-2 pb-5 font-mono text-[12px] leading-5 text-[#e4f7ef]">{samples[lang]}</pre>
+      </div>
+      <p className="mt-3 text-xs text-p-faint">{testMode ? tr("Sandbox payments complete instantly — no USSD prompt, no real money.") : tr("Live keys move real money.")}</p>
+    </section>
   );
 }
