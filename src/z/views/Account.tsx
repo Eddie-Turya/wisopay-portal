@@ -386,6 +386,7 @@ type FeeTable = {
   rates: { country: string; currency: string; ratePercent: number; operatorFeeNote: string | null }[];
   kesOperatorBands: { below: number; fixed: number }[];
   example: { currency: string; amount: number; ourFee: number; operatorFee: number; totalFee: number; merchantReceives: number };
+  upcoming: { currency: string; ratePercent: number; effectiveAt: string } | null;
 };
 function FeesPanel() {
   const fees = useApi<FeeTable>("/dashboard/fees");
@@ -414,6 +415,12 @@ function FeesPanel() {
               ))}
             </tbody>
           </table>
+          {f.upcoming && (
+            <div className="rounded-xl border border-p-warn/30 bg-p-warn/10 p-4 text-sm">
+              <p className="font-medium text-p-fg">{tr("Coming up")}: {f.upcoming.currency} {tr("rate")} {f.upcoming.ratePercent}% {tr("from")} {new Date(f.upcoming.effectiveAt).toLocaleDateString()}</p>
+              <p className="text-xs text-p-muted">{tr("Payments made before that date keep the current rate.")}</p>
+            </div>
+          )}
           <div>
             <p className="text-sm font-medium text-p-fg">{tr("Kenya operator fee (at cost), KES")}</p>
             <table className="mt-2 w-full text-xs">
