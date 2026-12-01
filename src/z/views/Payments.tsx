@@ -1,7 +1,7 @@
 import { tr } from "../i18n";
 
 import { useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Mail, MoreHorizontal, RotateCcw, Search, Smartphone, CreditCard, Landmark, Plus } from "lucide-react";
+import { Banknote, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, Download, Mail, MoreHorizontal, RotateCcw, Search, Smartphone, Plus } from "lucide-react";
 import { date, download, money, toCSV, NETWORKS, type Payment, type PayStatus } from "../data";
 import { useLive } from "../live";
 import { api, ApiError } from "../api";
@@ -250,21 +250,15 @@ export function Payments() {
       <Drawer
         open={!!open}
         onClose={() => setOpen(null)}
-        title={tr("Payment details")}
-        footer={
-          open && (
-            <>
-              <Button className="flex-1" disabled={!open.email} title={open.email ? undefined : "No customer email on this payment"} onClick={() => toast(tr("Email receipts aren’t available yet"), "info")}>
-                <Mail className="h-4 w-4" /> {tr("Send receipt")}
-              </Button>
-              <Button className="flex-1" variant="danger" disabled={open.status !== "succeeded"} onClick={() => setRefund(open)}>
-                <RotateCcw className="h-4 w-4" /> {tr("Refund")}
-              </Button>
-            </>
-          )
-        }
+        title={tr("Payment")}
       >
-        {open && <PaymentDetail p={open} />}
+        {open && (
+          <PaymentDetail
+            p={open}
+            onRefund={() => setRefund(open)}
+            onReceipt={() => toast(tr("Email receipts aren’t available yet"), "info")}
+          />
+        )}
       </Drawer>
 
       <Modal
@@ -316,9 +310,8 @@ const STEP_LABEL: Record<string, string> = {
   PARTIALLY_REFUNDED: "Partly refunded",
 };
 
-function PaymentDetail({ p }: { p: Payment }) {
+function PaymentDetail({ p, onRefund, onReceipt }: { p: Payment; onRefund: () => void; onReceipt: () => void }) {
   const { env } = useLive();
-  const MIcon = p.method === "card" ? CreditCard : p.method === "bank" ? Landmark : Smartphone;
   const [events, setEvents] = useState<{ to: string; at: string }[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [payer, setPayer] = useState<{ phone: string; network: string } | null>(null);
@@ -331,61 +324,75 @@ function PaymentDetail({ p }: { p: Payment }) {
       })
       .catch(() => setEvents([]));
   }, [p.id, env]);
-  const steps = (events ?? []).map((e) => ({ t: e.to === "FAILED" && failure ? `Payment failed · ${failure}` : (STEP_LABEL[e.to] ?? e.to), at: Date.parse(e.at), done: true, bad: ["FAILED", "EXPIRED", "REVERSED"].includes(e.to) }));
+  const steps = (events ?? []).map((e) => ({ t: e.to === "FAILED" && failure ? `Payment failed · ${failure}` : (STEP_LABEL[e.to] ?? e.to), at: Date.parse(e.at), bad: ["FAILED", "EXPIRED", "REVERSED"].includes(e.to) }));
+  const net = p.amount - p.fee;
+  const phone = payer?.phone ?? p.phone;
+  const network = payer?.network || p.network;
   return (
     <div className="space-y-6">
       <div>
-        <Status s={p.status} />
-        <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">{money(p.amount, p.currency)}</p>
-        <p className="mt-1 text-sm text-p-muted">
-          {tr("from")} {payer?.phone ?? p.customer} · {date(p.createdAt)}
-        </p>
+        <div className="flex items-center gap-3">
+          <Status s={p.status} />
+        </div>
+        <p className="mt-4 text-[34px] font-semibold leading-none tracking-[-0.02em] tabular-nums">{money(p.amount, p.currency)}</p>
+        <p className="mt-2 text-sm text-p-muted">{date(p.createdAt)} · {tr("via")} {network}</p>
       </div>
 
-      <dl className="grid grid-cols-2 gap-4 rounded-xl bg-p-panel2 p-4 text-sm">
-        <Item k="Payment ID" v={<CopyText text={p.id} />} />
-        <Item k="Reference" v={<CopyText text={p.ref} />} />
-        <Item k="Method" v={<span className="flex items-center gap-1.5"><MIcon className="h-3.5 w-3.5" />{payer?.network || p.network}</span>} />
-        <Item k="Country" v={`${marketOf(p.country)?.flag ?? ""} ${marketOf(p.country)?.name ?? p.country}`} />
-        <Item k="Fee" v={<span className="tabular-nums">{money(p.fee, p.currency)}</span>} />
-        <Item k="Net" v={<span className="tabular-nums">{money(p.amount - p.fee, p.currency)}</span>} />
-      </dl>
+      <div className="flex flex-wrap gap-2">
+        <button disabled={p.status !== "succeeded"} onClick={onRefund} className="inline-flex h-10 items-center gap-2 rounded-full border border-p-line bg-p-surface px-4 text-sm font-medium text-p-fg transition hover:bg-p-soft disabled:opacity-40">
+          <RotateCcw className="h-4 w-4" /> {tr("Refund")}
+        </button>
+        <button disabled={!p.email} title={p.email ? undefined : tr("No customer email on this payment")} onClick={onReceipt} className="inline-flex h-10 items-center gap-2 rounded-full border border-p-line bg-p-surface px-4 text-sm font-medium text-p-fg transition hover:bg-p-soft disabled:opacity-40">
+          <Mail className="h-4 w-4" /> {tr("Send receipt")}
+        </button>
+        <span className="inline-flex"><CopyText text={p.id} display={tr("Copy ID")} /></span>
+      </div>
 
-      <div>
-        <p className="mb-3 text-sm font-semibold">{tr("Customer")}</p>
-        <dl className="grid grid-cols-1 gap-2 text-sm">
-          <Row k="Name" v={payer?.phone ?? p.customer} />
-          <Row k="Phone" v={payer?.phone ?? p.phone} />
-          <Row k="Email" v={p.email || "—"} />
-        </dl>
+      <div className="flex items-center gap-3 rounded-2xl bg-p-soft p-4">
+        <span className="grid h-10 w-10 flex-shrink-0 place-items-center rounded-full bg-p-surface text-xs font-semibold text-p-muted">{p.customer.split(" ").filter(Boolean).slice(0, 2).map((x) => x[0]).join("").toUpperCase() || "?"}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{p.customer}</span>
+          <span className="block truncate text-xs text-p-muted tabular-nums">{phone}</span>
+        </span>
       </div>
 
       <div>
         <p className="mb-3 text-sm font-semibold">{tr("Timeline")}</p>
         {events === null && <p className="text-xs text-p-faint">{tr("Loading…")}</p>}
-        <ol className="relative ml-1.5 space-y-4 border-l border-p-line pl-5">
+        <ol className="space-y-4">
           {steps.map((s) => (
-            <li key={s.t} className="relative">
-              <span className={cx("absolute top-1 -left-[26px] h-3 w-3 rounded-full ring-4 ring-p-panel", s.bad ? "bg-p-bad" : s.done ? "bg-p-good" : "bg-p-warn")} />
-              <p className="text-sm">{s.t}</p>
-              <p className="text-xs text-p-faint tabular-nums">{date(s.at)}</p>
+            <li key={s.t} className="flex items-start gap-3">
+              <span className={cx("mt-0.5 grid h-6 w-6 flex-shrink-0 place-items-center rounded-full text-[11px]", s.bad ? "bg-p-bad/10 text-p-bad" : "bg-p-green-soft text-p-green-ink")}>{s.bad ? "!" : "✓"}</span>
+              <span>
+                <span className="block text-sm">{s.t}</span>
+                <span className="block text-xs text-p-faint tabular-nums">{date(s.at)}</span>
+              </span>
             </li>
           ))}
         </ol>
+      </div>
+
+      <div>
+        <p className="mb-2 text-sm font-semibold">{tr("Details")}</p>
+        <dl className="divide-y divide-p-line text-sm">
+          <DetailRow k={tr("Payment ID")} v={<CopyText text={p.id} />} />
+          <DetailRow k={tr("Your reference")} v={<span className="font-mono text-xs">{p.ref}</span>} />
+          <DetailRow k={tr("Amount")} v={<span className="tabular-nums">{money(p.amount, p.currency)}</span>} />
+          <DetailRow k={`${tr("WisoPay fee")} (${p.amount ? ((p.fee / p.amount) * 100).toFixed(1) : "0"}%)`} v={<span className="tabular-nums">− {money(p.fee, p.currency)}</span>} />
+          <DetailRow k={tr("You receive")} v={<span className="font-semibold tabular-nums text-p-green-ink">{money(net, p.currency)}</span>} />
+          <DetailRow k={tr("Phone")} v={<span className="tabular-nums">{phone}</span>} />
+          <DetailRow k={tr("Network")} v={network} />
+          <DetailRow k={tr("Country")} v={`${marketOf(p.country)?.flag ?? ""} ${marketOf(p.country)?.name ?? p.country}`} />
+        </dl>
       </div>
     </div>
   );
 }
 
-const Item = ({ k, v }: { k: string; v: React.ReactNode }) => (
-  <div className="min-w-0">
-    <dt className="text-xs text-p-faint">{k}</dt>
-    <dd className="mt-0.5 truncate">{v}</dd>
-  </div>
-);
-const Row = ({ k, v }: { k: string; v: string }) => (
-  <div className="flex justify-between gap-4">
+const DetailRow = ({ k, v }: { k: string; v: React.ReactNode }) => (
+  <div className="flex items-center justify-between gap-4 py-3">
     <dt className="text-p-muted">{k}</dt>
-    <dd className="truncate">{v}</dd>
+    <dd className="min-w-0 truncate text-right">{v}</dd>
   </div>
 );
+
