@@ -491,28 +491,40 @@ function Notifications() {
       </button>
       <AnimatePresence>
         {open && (
-          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="absolute right-0 top-full z-50 mt-2 w-80 rounded-2xl border border-p-line bg-p-panel shadow-2xl">
-            <div className="flex items-center justify-between px-4 py-3">
-              <p className="text-sm font-semibold">{tr("Notifications")}</p>
-              <button onClick={() => void markAll()} className="text-xs text-p-muted hover:text-p-fg">
+          <motion.div initial={{ opacity: 0, y: -6, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6 }} className="absolute right-0 top-full z-50 mt-3 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-[0_24px_48px_-8px_rgba(10,20,15,0.18)]">
+            <div className="flex items-center justify-between gap-3 px-5 py-4">
+              <div className="flex items-center gap-2.5">
+                <p className="text-[15px] font-semibold">{tr("Notifications")}</p>
+                {unread > 0 && <span className="rounded-full bg-p-green-soft px-2 py-0.5 text-[11px] font-medium text-p-green-ink">{unread} {tr("new")}</span>}
+              </div>
+              <button onClick={() => void markAll()} className="text-sm font-medium text-p-green-ink hover:underline">
                 {tr("Mark all read")}
               </button>
             </div>
-            <ul className="max-h-80 overflow-y-auto border-t border-p-line">
-              {notifications.length === 0 && <li className="px-4 py-8 text-center text-xs text-p-muted">{tr("You’re all caught up.")}</li>}
-              {notifications.map((n) => (
-                <li key={n.id} className="border-b border-p-line last:border-0">
-                  <button onClick={() => void openNote(n)} className="flex w-full gap-3 px-4 py-3 text-left transition hover:bg-p-panel2">
-                    <span className={cx("mt-1.5 h-2 w-2 shrink-0 rounded-full", n.unread && !read ? "bg-p-accent" : "bg-transparent")} />
-                    <span className="min-w-0">
-                      <span className={cx("block text-[13px]", n.unread && !read ? "font-semibold" : "font-medium")}>{n.title}</span>
-                      <span className="line-clamp-2 block text-xs text-p-muted">{n.body}</span>
-                      <span className="mt-0.5 block text-[11px] text-p-faint">{n.time}</span>
-                    </span>
-                  </button>
-                </li>
-              ))}
+            <ul className="max-h-96 overflow-y-auto border-t border-p-line">
+              {notifications.length === 0 && <li className="px-5 py-10 text-center text-sm text-p-muted">{tr("You’re all caught up.")}</li>}
+              {notifications.map((n) => {
+                const isNew = n.unread && !read;
+                return (
+                  <li key={n.id} className="border-b border-p-line last:border-0">
+                    <button onClick={() => void openNote(n)} className={cx("flex w-full gap-3 px-5 py-3.5 text-left transition hover:bg-p-soft", isNew && "bg-p-green-soft/60")}>
+                      <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-p-surface ring-1 ring-p-line text-p-muted"><Bell className="h-4 w-4" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center justify-between gap-2">
+                          <span className={cx("truncate text-sm", isNew ? "font-semibold" : "font-medium")}>{n.title}</span>
+                          <span className="flex-shrink-0 text-[11px] text-p-faint">{n.time}</span>
+                        </span>
+                        <span className="line-clamp-2 block text-xs text-p-muted">{n.body}</span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
             </ul>
+            <button onClick={() => { setOpen(false); router.push("/portal/settings?tab=notifications"); }}
+              className="block w-full border-t border-p-line px-5 py-3 text-center text-sm font-medium text-p-muted hover:bg-p-soft hover:text-p-fg">
+              {tr("Notification settings")}
+            </button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -558,8 +570,8 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
       {open && (
         <div className="fixed inset-0 z-[90] flex items-start justify-center p-4 pt-[12vh]">
           <motion.div className="absolute inset-0 bg-black/50 backdrop-blur-[2px]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={close} />
-          <motion.div initial={{ opacity: 0, scale: 0.97, y: -8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.18 }} className="relative w-full max-w-xl overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-2xl">
-            <div className="flex items-center gap-3 border-b border-p-line px-4">
+          <motion.div initial={{ opacity: 0, scale: 0.97, y: -8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} transition={{ duration: 0.18 }} role="dialog" aria-modal="true" aria-label={tr("Command menu")} className="relative w-full max-w-[600px] overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-[0_24px_48px_-8px_rgba(10,20,15,0.25)]">
+            <div className="flex items-center gap-3 border-b border-p-line px-5">
               <Search className="h-4 w-4 text-p-faint" />
               <input
                 autoFocus
@@ -583,25 +595,30 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
                 placeholder={tr("Search pages and actions…")}
                 className="h-14 flex-1 bg-transparent text-[15px] outline-none placeholder:text-p-faint"
               />
-              <kbd className="rounded-md border border-p-line px-1.5 py-0.5 font-mono text-[10px] text-p-faint">{tr("ESC")}</kbd>
+              <kbd className="rounded-full border border-p-line bg-p-soft px-2.5 py-0.5 text-[11px] text-p-muted">{tr("esc")}</kbd>
             </div>
             <ul className="max-h-[50vh] overflow-y-auto p-2">
               {items.length === 0 && <li className="px-3 py-8 text-center text-sm text-p-muted">{tr("No results for “")}{q}”</li>}
               {items.map((it, i) => (
                 <li key={it.kind + it.label}>
-                  {(i === 0 || items[i - 1].kind !== it.kind) && <p className="px-3 pt-2 pb-1 text-[11px] font-medium tracking-wide text-p-faint uppercase">{it.kind}</p>}
+                  {(i === 0 || items[i - 1].kind !== it.kind) && <p className="px-3 pt-3 pb-1.5 text-xs font-medium text-p-faint">{tr(it.kind)}</p>}
                   <button
                     onMouseEnter={() => setSel(i)}
                     onClick={() => go(it.href)}
-                    className={cx("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm", sel === i ? "bg-p-panel2 text-p-fg" : "text-p-muted")}
+                    className={cx("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition", sel === i ? "bg-p-green-soft text-p-fg" : "text-p-muted")}
                   >
-                    <it.icon className="h-4 w-4" />
+                    <span className={cx("grid h-8 w-8 flex-shrink-0 place-items-center rounded-lg", sel === i ? "bg-p-surface text-p-green-ink" : "bg-p-soft")}><it.icon className="h-4 w-4" /></span>
                     <span className="flex-1">{it.label}</span>
-                    {sel === i && <CornerDownLeft className="h-3.5 w-3.5 text-p-faint" />}
+                    {sel === i && <CornerDownLeft className="h-3.5 w-3.5 text-p-green-ink" />}
                   </button>
                 </li>
               ))}
             </ul>
+            <div className="flex items-center gap-5 border-t border-p-line bg-p-soft px-5 py-2.5 text-xs text-p-muted">
+              <span>↑↓ {tr("to move")}</span>
+              <span>↵ {tr("to open")}</span>
+              <span>{tr("esc to close")}</span>
+            </div>
           </motion.div>
         </div>
       )}

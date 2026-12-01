@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { Layout } from '../components/Layout'
-import { Mail, MessageSquare, BookOpen, ExternalLink, Zap, AlertCircle, FileText } from 'lucide-react'
+import { Mail, MessageSquare, BookOpen, Zap, AlertCircle, FileText, ArrowRight, ChevronDown } from 'lucide-react'
 import { api } from '../api'
 
 const ICON_MAP: Record<string, any> = { Mail, MessageSquare, BookOpen, Zap, FileText, AlertCircle }
@@ -27,12 +27,6 @@ const DEFAULT: any = {
   footer: 'Response times: email within 24h on weekdays · WhatsApp typically within 2h during business hours',
 }
 
-const CONTACT_COLORS: Record<string, { bg: string; icon: string }> = {
-  Mail:          { bg: 'bg-p-info/10',    icon: 'text-p-info' },
-  MessageSquare: { bg: 'bg-p-good/10', icon: 'text-p-good' },
-  BookOpen:      { bg: 'bg-violet-50',  icon: 'text-violet-600' },
-}
-
 const CACHE_KEY = 'wsupport_content'
 
 function loadCached() {
@@ -54,84 +48,84 @@ export function SupportPage() {
   }, [])
 
   const { contacts, resources, faq, footer } = content
+  const [openFaq, setOpenFaq] = useState<string | null>(null)
+
+  const ACTION_LABEL: Record<string, string> = { Mail: 'Send an email', MessageSquare: 'Chat on WhatsApp', BookOpen: 'Open docs' }
+  const CARD = 'rounded-2xl border border-p-line bg-p-panel p-6 shadow-[0_2px_8px_rgba(10,20,15,0.04)]'
 
   return (
     <Layout>
-      <div className="px-4 sm:px-6 pt-6 sm:pt-8 pb-1">
-        <h1 className="text-2xl font-semibold tracking-tight text-p-fg">Support & Help</h1>
-        <p className="text-xs text-p-faint">Get help with your integration</p>
+      <div className="px-4 sm:px-8 pt-8 pb-2">
+        <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-p-fg">Help &amp; support</h1>
+        <p className="mt-1.5 text-[15px] text-p-muted">We’re here for you — and for your developers.</p>
       </div>
 
-      <div className="p-4 sm:p-6 space-y-6">
-        {/* Contact cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div className="px-4 sm:px-8 py-6 space-y-5">
+        {/* Contact cards (Figma W11.1) */}
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           {contacts.map((c: any) => {
             const Icon = ICON_MAP[c.icon] ?? Mail
-            const colors = CONTACT_COLORS[c.icon] ?? { bg: 'bg-p-panel2', icon: 'text-p-ink2' }
+            const label = ACTION_LABEL[c.icon] ?? 'Open'
             return (
-              <a
-                key={c.id}
-                href={c.action || '#'}
-                className={`block bg-p-panel rounded-xl border border-p-line shadow-sm p-5 hover:shadow-md transition-shadow ${c.action ? 'cursor-pointer' : 'cursor-default opacity-70'}`}
-              >
-                <div className={`w-9 h-9 rounded-xl ${colors.bg} flex items-center justify-center mb-3`}>
-                  <Icon size={16} className={colors.icon} />
-                </div>
-                <p className="text-sm font-semibold text-p-fg">{c.label}</p>
-                <p className="text-xs text-p-faint mt-0.5">{c.desc}</p>
-              </a>
+              <section key={c.id} className={CARD}>
+                <span className="grid h-12 w-12 place-items-center rounded-2xl bg-p-green-soft text-p-green-ink"><Icon size={20} /></span>
+                <h2 className="mt-5 text-[17px] font-semibold text-p-fg">{c.label}</h2>
+                <a href={c.action || '#'} className="mt-1 block text-sm font-medium text-p-green-ink hover:underline">{c.desc}</a>
+                {c.hint && <p className="mt-1 text-xs text-p-muted">{c.hint}</p>}
+                <a href={c.action || '#'} className="mt-5 inline-flex h-10 items-center gap-2 rounded-full border border-p-line bg-p-surface px-4 text-sm font-medium text-p-fg transition hover:bg-p-soft">
+                  <ArrowRight size={14} /> {label}
+                </a>
+              </section>
             )
           })}
         </div>
 
-        {/* Resources */}
-        <div className="bg-p-panel rounded-xl border border-p-line shadow-sm p-5">
-          <p className="text-sm font-bold text-p-fg mb-4">Resources</p>
-          <div className="space-y-2">
-            {resources.map((r: any) => {
-              const Icon = ICON_MAP[r.icon] ?? FileText
-              const hasHref = !!r.href
-              return (
-                <a
-                  key={r.id}
-                  href={r.href || '#'}
-                  className={`flex items-center gap-3 p-3 rounded-lg hover:bg-p-panel2 transition-colors group ${!hasHref ? 'opacity-60 cursor-default' : ''}`}
-                >
-                  <div className="w-8 h-8 rounded-lg bg-p-panel2 flex items-center justify-center flex-shrink-0 group-hover:bg-p-good/10 transition-colors">
-                    <Icon size={14} className="text-p-muted group-hover:text-p-good transition-colors" />
+        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
+          {/* FAQ accordion */}
+          <section className={CARD}>
+            <h2 className="text-[17px] font-semibold text-p-fg">Frequently asked questions</h2>
+            <div className="mt-4 divide-y divide-p-line">
+              {faq.map((item: any) => {
+                const open = openFaq === item.id
+                return (
+                  <div key={item.id} className="py-4">
+                    <button onClick={() => setOpenFaq(open ? null : item.id)} aria-expanded={open}
+                      className="flex w-full items-center justify-between gap-4 text-left text-sm font-medium text-p-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-p-accent rounded-md">
+                      {item.q}
+                      <ChevronDown size={16} className={`flex-shrink-0 text-p-muted transition-transform ${open ? 'rotate-180' : ''}`} />
+                    </button>
+                    {open && <p className="mt-2 max-w-[640px] text-sm leading-relaxed text-p-muted">{item.a}</p>}
                   </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-p-fg">{r.label}</p>
-                    <p className="text-xs text-p-faint">{r.desc}</p>
-                  </div>
-                  {hasHref
-                    ? <ExternalLink size={12} className="text-p-faint group-hover:text-p-muted transition-colors flex-shrink-0" />
-                    : <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-500">SOON</span>
-                  }
-                </a>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>
+          </section>
+
+          {/* Resources */}
+          <section className={CARD}>
+            <h2 className="text-[17px] font-semibold text-p-fg">Resources</h2>
+            <div className="mt-4 space-y-1">
+              {resources.map((r: any) => {
+                const Icon = ICON_MAP[r.icon] ?? FileText
+                const hasHref = !!r.href
+                return (
+                  <a key={r.id} href={r.href || '#'} className={`flex items-center gap-3 rounded-xl p-3 transition hover:bg-p-soft ${!hasHref ? 'cursor-default opacity-70' : ''}`}>
+                    <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-xl bg-p-soft text-p-muted"><Icon size={15} /></span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium text-p-fg">{r.label}</span>
+                      <span className="block text-xs text-p-muted">{r.desc}</span>
+                    </span>
+                    {hasHref
+                      ? <ArrowRight size={14} className="flex-shrink-0 text-p-faint" />
+                      : <span className="rounded-full bg-p-soft px-2 py-0.5 text-[11px] font-medium text-p-muted">Soon</span>}
+                  </a>
+                )
+              })}
+            </div>
+          </section>
         </div>
 
-        {/* FAQ */}
-        <div className="bg-p-panel rounded-xl border border-p-line shadow-sm p-5">
-          <p className="text-sm font-bold text-p-fg mb-4">Frequently Asked Questions</p>
-          <div className="space-y-4">
-            {faq.map((item: any, i: number) => (
-              <div key={item.id} className={`pb-4 ${i < faq.length - 1 ? 'border-b border-p-line' : ''}`}>
-                <p className="text-sm font-semibold text-p-fg mb-1">{item.q}</p>
-                <p className="text-xs text-p-muted leading-relaxed">{item.a}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {footer && (
-          <div className="text-center pb-4">
-            <p className="text-xs text-p-faint">{footer}</p>
-          </div>
-        )}
+        {footer && <p className="pb-4 text-center text-xs text-p-faint">{footer}</p>}
       </div>
     </Layout>
   )
