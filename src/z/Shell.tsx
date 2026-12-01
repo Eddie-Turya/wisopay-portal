@@ -37,6 +37,7 @@ import {
   ShieldCheck,
   Check,
   Info,
+  PanelLeft,
 } from "lucide-react";
 import { useEnv } from "../context/EnvContext";
 import { useTheme } from "../context/ThemeContext";
@@ -115,6 +116,17 @@ function ShellInner({ children }: { children: ReactNode }) {
   const { theme, toggle: toggleTheme } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [palette, setPalette] = useState(false);
+  // Desktop sidebar can be hidden; the choice is remembered on this browser only.
+  const [sidebarHidden, setSidebarHidden] = useState(() => {
+    try { return localStorage.getItem("wp-sidebar") === "hidden"; } catch { return false; }
+  });
+  const toggleSidebar = () => {
+    setSidebarHidden((h) => {
+      const next = !h;
+      try { localStorage.setItem("wp-sidebar", next ? "hidden" : "shown"); } catch { /* storage blocked */ }
+      return next;
+    });
+  };
   const [lastPath, setLastPath] = useState(pathname);
   const acct = useAccount();
   // Live mode is only available once the account is verified
@@ -228,7 +240,7 @@ function ShellInner({ children }: { children: ReactNode }) {
           )}
 
           {/* Desktop sidebar: 248px, glass */}
-          <aside className={cx("fixed bottom-0 left-0 z-40 hidden w-[248px] border-r border-p-line bg-p-surface/75 backdrop-blur-xl lg:block", barTop === "top-9" ? "top-9" : "top-0")}>{sidebar}</aside>
+          <aside className={cx("fixed bottom-0 left-0 z-40 hidden w-[248px] border-r border-p-line bg-p-surface/75 backdrop-blur-xl", !sidebarHidden && "lg:block", barTop === "top-9" ? "top-9" : "top-0")}>{sidebar}</aside>
 
           {/* Mobile sidebar */}
           <AnimatePresence>
@@ -245,11 +257,20 @@ function ShellInner({ children }: { children: ReactNode }) {
             )}
           </AnimatePresence>
 
-          <div className="lg:pl-[248px]" style={{ background: "radial-gradient(980px 480px at 96% -8%, var(--p-glow), transparent 74%)" }}>
+          <div className={cx(!sidebarHidden && "lg:pl-[248px]")} style={{ background: "radial-gradient(980px 480px at 96% -8%, var(--p-glow), transparent 74%)" }}>
             {/* Top bar: 64px */}
             <header className={cx("sticky z-30 flex h-16 items-center gap-3 border-b border-p-line bg-p-bg/80 px-4 backdrop-blur-xl sm:px-8", barTop)}>
               <button aria-label={tr("Open menu")} onClick={() => setMobileOpen(true)} className="rounded-lg p-2 text-p-muted hover:bg-p-soft lg:hidden">
                 <Menu className="h-5 w-5" />
+              </button>
+              <button
+                onClick={toggleSidebar}
+                aria-label={sidebarHidden ? tr("Show sidebar") : tr("Hide sidebar")}
+                aria-pressed={sidebarHidden}
+                title={sidebarHidden ? tr("Show sidebar") : tr("Hide sidebar")}
+                className="hidden h-9 w-9 flex-shrink-0 place-items-center rounded-xl text-p-muted transition hover:bg-p-soft hover:text-p-fg focus:outline-none focus-visible:ring-2 focus-visible:ring-p-accent lg:grid"
+              >
+                <PanelLeft className="h-4 w-4" />
               </button>
               <nav aria-label={tr("Breadcrumb")} className="hidden min-w-0 items-center gap-2 text-sm whitespace-nowrap sm:flex">
                 <span className="min-w-0 max-w-[120px] truncate text-p-faint">{business.name}</span>
