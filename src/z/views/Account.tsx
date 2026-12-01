@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 
 import { useState } from "react";
 import Link, { useRouter, useSearchParams } from "../next";
-import { BookOpen, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Webhook } from "lucide-react";
+import { BookOpen, Bell, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Users, Webhook } from "lucide-react";
 import { date } from "../data";
 import { api, ApiError } from "../api";
 import { useApi, useLive } from "../live";
@@ -402,20 +402,23 @@ export function SettingsView() {
   return (
     <>
       <PageHeader title={tr("Settings")} sub={tr("Manage your business, team and security.")} />
-      <div role="tablist" aria-label={tr("Settings")} className="mb-6 flex gap-7 overflow-x-auto border-b border-p-line">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+      <nav aria-label={tr("Settings")} className="flex gap-1 overflow-x-auto lg:flex-col lg:overflow-visible">
         {([
-          ["business", "Business"],
-          ["team", "Team"],
-          ["accounts", "Payout accounts"],
-          ["notifications", "Notifications"],
-          ["security", "Security"],
-        ] as const).map(([v, label]) => (
+          ["business", "Business", Landmark],
+          ["team", "Team", Users],
+          ["accounts", "Payout accounts", Landmark],
+          ["notifications", "Notifications", Bell],
+          ["security", "Security", ShieldCheck],
+        ] as const).map(([v, label, Icon]) => (
           <button key={v} role="tab" aria-selected={tab === v} onClick={() => setTab(v)}
-            className={cx("-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-p-accent", tab === v ? "border-p-accent text-p-fg" : "border-transparent text-p-muted hover:text-p-fg")}>
+            className={cx("flex flex-shrink-0 items-center gap-3 whitespace-nowrap rounded-xl px-3.5 py-2.5 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-p-accent", tab === v ? "bg-p-surface text-p-fg shadow-[0_1px_3px_rgba(10,20,15,0.08)] ring-1 ring-p-line" : "text-p-muted hover:bg-p-soft hover:text-p-fg")}>
+            <Icon className={cx("h-4 w-4", tab === v && "text-p-green-ink")} />
             {tr(label)}
           </button>
         ))}
-      </div>
+      </nav>
+      <div className="min-w-0 space-y-5">
 
       {tab === "business" && (
         <Card title={tr("Business profile")}>
@@ -781,6 +784,8 @@ export function SettingsView() {
           </div>
         )}
       </Modal>
+      </div>
+      </div>
     </>
   );
 }
