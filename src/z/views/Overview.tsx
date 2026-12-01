@@ -49,7 +49,8 @@ export function Overview() {
 
   const netVolume = useNetworkVolume(days);
   const byNetwork = (netVolume ?? []).map((n) => ({ label: n.label, value: n.value, dot: <NetworkDot name={n.label} /> })).sort((a, b) => b.value - a.value).slice(0, 8);
-  const markets = [...new Set(inRange.filter((p) => p.status === "succeeded").map((p) => p.country))];
+  // Any market the merchant has taken a payment in during the range (pending or failed too), not only successful ones.
+  const markets = [...new Set(inRange.map((p) => p.country).filter(Boolean))];
   const change = prevTotal ? ((total - prevTotal) / prevTotal) * 100 : 0;
 
   return (
