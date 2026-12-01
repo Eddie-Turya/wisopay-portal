@@ -35,6 +35,7 @@ export function Developers() {
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["payment.completed", "payment.failed"]);
   const [log, setLog] = useState<Log | null>(null);
+  const [logFilter, setLogFilter] = useState<"all" | "ok" | "client" | "server">("all");
   const [busy, setBusy] = useState(false);
   const envName = testMode ? "test" : "live";
   const active = (keys.data?.data ?? []).filter((k) => !k.revokedAt && k.environment === env);
@@ -127,16 +128,17 @@ export function Developers() {
       )}
 
       {tab === "webhooks" && (
-        <Card
-          title={tr("Webhook endpoints")}
-          pad={false}
-          action={
-            <Button size="sm" variant="primary" onClick={() => setAddHook(true)}>
-              <Plus className="h-3.5 w-3.5" /> {tr("Add endpoint")}
-            </Button>
-          }
-        >
-          <ul className="mt-2 divide-y divide-p-line border-t border-p-line">
+        <section className="overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
+          <header className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-4">
+            <div>
+              <h2 className="text-[17px] font-semibold">{tr("Endpoints")}</h2>
+              <p className="mt-0.5 text-[13px] text-p-muted">{tr("We POST events to these URLs and retry up to 5 times (30s, 2m, 10m, 1h, 6h).")}</p>
+            </div>
+            <button onClick={() => setAddHook(true)} className="inline-flex h-10 items-center gap-2 rounded-full bg-p-accent px-5 text-sm font-semibold text-p-accent-ink shadow-[0_2px_8px_rgba(14,186,129,0.25)] transition hover:opacity-90">
+              <Plus className="h-4 w-4" /> {tr("Add endpoint")}
+            </button>
+          </header>
+          <ul className="divide-y divide-p-line border-t border-p-line">
             {(hooksQ.data?.data ?? []).length === 0 && <li className="px-5 py-8 text-center text-sm text-p-muted">{hooksQ.loading ? tr("Loading…") : tr("No endpoints yet. Add one to get signed events when payments change.")}</li>}
             {(hooksQ.data?.data ?? []).map((h) => (
               <li key={h.id} className="flex flex-wrap items-center gap-4 px-5 py-4">
@@ -172,12 +174,21 @@ export function Developers() {
               </li>
             ))}
           </ul>
-        </Card>
+        </section>
       )}
 
       {tab === "logs" && (
-        <Card pad={false}>
-          <div className="overflow-x-auto">
+        <section className="overflow-hidden rounded-2xl border border-p-line bg-p-panel shadow-[0_2px_8px_rgba(10,20,15,0.04)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-4">
+            <div role="tablist" aria-label={tr("Status")} className="flex gap-1 rounded-full bg-p-soft p-1">
+              {([["all", "All"], ["ok", "2xx"], ["client", "4xx"], ["server", "5xx"]] as const).map(([v, label]) => (
+                <button key={v} role="tab" aria-selected={logFilter === v} onClick={() => setLogFilter(v)}
+                  className={cx("rounded-full px-3.5 py-1.5 text-sm font-medium transition", logFilter === v ? "bg-p-surface text-p-fg shadow-[0_1px_2px_rgba(10,20,15,0.08)]" : "text-p-muted hover:text-p-fg")}>{label}</button>
+              ))}
+            </div>
+            <p className="text-xs text-p-faint">{tr("Logs are kept for 30 days")}</p>
+          </div>
+          <div className="overflow-x-auto border-t border-p-line">
             <table className="w-full text-sm">
               <thead>
                 <tr>
@@ -195,13 +206,13 @@ export function Developers() {
                     </td>
                   </tr>
                 )}
-                {(logs.data?.data ?? []).map((l) => (
+                {(logs.data?.data ?? []).filter((l) => logFilter === "all" || (logFilter === "ok" ? l.status < 300 : logFilter === "client" ? l.status >= 400 && l.status < 500 : l.status >= 500)).map((l) => (
                   <tr key={l.id + l.at} className={trHover} onClick={() => setLog(l)}>
                     <td className={td}>
-                      <span className={cx("rounded-md px-1.5 py-0.5 font-mono text-xs font-semibold", l.status < 300 ? "bg-p-good/12 text-p-good" : l.status < 500 ? "bg-p-warn/14 text-p-warn" : "bg-p-bad/12 text-p-bad")}>{l.status}</span>
+                      <span className={cx("rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold", l.status < 300 ? "bg-p-good/10 text-p-good" : l.status < 500 ? "bg-p-warn/15 text-p-warn" : "bg-p-bad/10 text-p-bad")}>{l.status}</span>
                     </td>
                     <td className={cx(td, "font-mono text-[13px]")}>
-                      <span className="mr-2 text-p-faint">{l.method}</span>
+                      <span className={cx("mr-2 rounded-md px-1.5 py-0.5 text-[11px] font-semibold", l.method === "GET" ? "bg-p-info/10 text-p-info" : "bg-p-good/10 text-p-good")}>{l.method}</span>
                       {l.path}
                     </td>
                     <td className={cx(td, "hidden text-p-muted tabular-nums sm:table-cell")}>{l.durationMs} {tr("ms")}</td>
@@ -211,7 +222,7 @@ export function Developers() {
               </tbody>
             </table>
           </div>
-        </Card>
+        </section>
       )}
 
       <Modal
