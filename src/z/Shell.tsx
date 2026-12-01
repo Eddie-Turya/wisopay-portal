@@ -81,7 +81,7 @@ const NAV = [
 ];
 const FOOTER_NAV = [
   { href: "/portal/settings", label: tr("Settings"), icon: Settings },
-  { href: "/support", label: tr("Help & support"), icon: HelpCircle },
+  { href: "/portal/support", label: tr("Help & support"), icon: HelpCircle },
 ];
 const ALL = [...NAV.flatMap((g) => g.items), ...FOOTER_NAV];
 
