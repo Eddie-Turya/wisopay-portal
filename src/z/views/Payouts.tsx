@@ -411,7 +411,7 @@ function BulkPayout({ open, onClose, fee, balance, onDone }: { open: boolean; on
         ) : confirming ? (
           <>
             <Button onClick={() => setConfirming(false)}>{tr("Back")}</Button>
-            <Button variant="primary" disabled={!ok || busy} onClick={() => void send()}>
+            <Button variant="primary" disabled={!ok || busy} onClick={(e) => { if (!e.isTrusted) return; void send() }}>
               {busy ? tr("Sending…") : `${tr("Send")} ${rows.length} ${tr("payouts")} · ${money(withFees, "TZS")}`}
             </Button>
           </>
