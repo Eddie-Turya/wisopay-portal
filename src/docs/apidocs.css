@@ -24,6 +24,7 @@
   grid-template-columns: 220px minmax(0, 1fr);
   gap: 40px;
   color: var(--wd-fg);
+  font-family: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 15px;
   line-height: 1.65;
   -webkit-font-smoothing: antialiased;
@@ -103,7 +104,7 @@ html.dark .wd {
 .wd-section:has(.wd-aside:empty) { grid-template-columns: minmax(0, 1fr); }
 .wd-section:has(.wd-aside:empty) .wd-prose { max-width: 680px; }
 
-.wd-prose h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; font-weight: 650; letter-spacing: -0.01em; }
+.wd-prose h2 { margin: 0 0 12px; font-size: 22px; line-height: 1.3; font-weight: 600; letter-spacing: -0.02em; }
 .wd-section:first-child .wd-prose h2 { font-size: 30px; }
 .wd-prose h2 a { color: inherit; text-decoration: none; }
 .wd-prose h2 a:hover::after { content: ' #'; color: var(--wd-muted); }
@@ -158,14 +159,15 @@ html.dark .wd {
 .wd-note--warn { background: var(--wd-warn-bg); border-color: var(--wd-warn-line); border-left-color: #f59e0b; color: var(--wd-warn-fg); }
 
 /* Parameter lists */
-.wd-fields { margin: 8px 0 18px; }
+.wd-fields { margin: 8px 0 18px; padding: 16px 20px; border: 1px solid var(--wd-line); border-radius: 16px; background: var(--wd-bg); box-shadow: 0 2px 8px rgba(10, 20, 15, 0.04); }
 .wd-fields h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--wd-muted); }
 .wd-fields dl { margin: 0; }
 .wd-field { padding: 10px 0; border-top: 1px solid var(--wd-line); }
 .wd-field dt { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
 .wd-field dt code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13.5px; font-weight: 600; color: var(--wd-fg); }
 .wd-type { font-size: 12.5px; color: var(--wd-muted); }
-.wd-req { font-size: 11px; font-weight: 600; color: #d97706; text-transform: uppercase; letter-spacing: 0.04em; }
+.wd-req { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #fef3c7; font-size: 11px; font-weight: 600; color: #92400e; letter-spacing: 0.02em; }
+html.dark .wd-req { background: rgba(245, 158, 11, 0.16); color: #fcd34d; }
 .wd-field dd { margin: 3px 0 0; font-size: 14px; color: var(--wd-ink2); }
 
 .wd-table { width: 100%; margin: 4px 0 14px; border-collapse: collapse; font-size: 13.5px; }
@@ -176,7 +178,7 @@ html.dark .wd {
 .wd-changelog dd { margin: 4px 0 16px; }
 
 /* Code blocks */
-.wd-codeblock { border-radius: 12px; overflow: hidden; background: var(--wd-code-bg); border: 1px solid rgba(148, 163, 184, 0.15); }
+.wd-codeblock { border-radius: 16px; overflow: hidden; background: var(--wd-code-bg); border: 1px solid rgba(148, 163, 184, 0.15); box-shadow: 0 8px 24px rgba(10, 20, 15, 0.12); }
 .wd-codehead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px 6px 12px; background: var(--wd-code-head); border-bottom: 1px solid rgba(148, 163, 184, 0.12); }
 .wd-codetitle { font-size: 12px; color: #94a3b8; }
 .wd-tabs { display: flex; gap: 2px; }
