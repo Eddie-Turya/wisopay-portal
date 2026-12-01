@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../api'
 import { useEnv } from '../context/EnvContext'
 import { Layout } from '../components/Layout'
-import { Users, Plus, X, ChevronDown, RefreshCw, CheckCircle, Clock, XCircle, Loader2, Trash2, Copy, QrCode, ExternalLink } from 'lucide-react'
+import { Users, Plus, X, RefreshCw, CheckCircle, Clock, XCircle, Loader2, Trash2, Copy, QrCode, ExternalLink } from 'lucide-react'
 
 function fmt(n: number) {
   return `TZS ${Math.round(n).toLocaleString('en-US')}`
@@ -57,7 +57,6 @@ export default function BillSplitPage() {
   const [detail, setDetail] = useState<any | null>(null)
   const [loading, setLoading] = useState(false)
   const [detailLoading, setDetailLoading] = useState(false)
-  const [expandedSplit, setExpandedSplit] = useState<string | null>(null)
 
   const [title, setTitle] = useState('')
   const [description, setDescription] = useState('')
@@ -156,21 +155,21 @@ export default function BillSplitPage() {
     <Layout>
     <div className="p-4 sm:p-6 space-y-5 max-w-5xl">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold text-p-fg">Bill Splits</h1>
-          <p className="text-p-faint mt-0.5 text-sm">One shared link — each person enters their phone to see their amount</p>
+          <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-p-fg">Bill splits</h1>
+          <p className="text-p-muted mt-1.5 text-[15px]">One shared link — each person enters their phone to see and pay their share.</p>
         </div>
         <div className="flex items-center gap-2">
           {view !== 'list' && (
             <button onClick={() => setView('list')} className="text-xs text-p-muted border border-p-line px-3 py-1.5 rounded-lg hover:bg-p-panel2 transition">← Back</button>
           )}
           {view === 'list' && <>
-            <button onClick={loadList} className="flex items-center gap-1.5 text-xs text-p-muted border border-p-line px-3 py-1.5 rounded-lg hover:bg-p-panel2 transition">
-              <RefreshCw size={12} /> Refresh
+            <button onClick={loadList} className="flex items-center gap-2 rounded-full border border-p-line bg-p-surface px-4 py-2.5 text-sm font-medium text-p-fg transition hover:bg-p-soft">
+              <RefreshCw size={14} /> Refresh
             </button>
-            <button onClick={() => setView('create')} className="flex items-center gap-1.5 text-xs font-semibold text-p-accent-ink bg-p-accent hover:brightness-95 px-3 py-1.5 rounded-lg transition">
-              <Plus size={13} /> New Split
+            <button onClick={() => setView('create')} className="flex items-center gap-2 rounded-full bg-p-accent px-5 py-2.5 text-sm font-semibold text-p-accent-ink shadow-[0_2px_8px_rgba(14,186,129,0.25)] transition hover:opacity-90">
+              <Plus size={14} /> New split
             </button>
           </>}
         </div>
@@ -378,60 +377,46 @@ export default function BillSplitPage() {
 
       {/* LIST */}
       {view === 'list' && (
-        <div className="bg-p-panel rounded-xl border border-p-line overflow-hidden">
-          <div className="px-5 py-4 border-b border-p-line flex items-center gap-2">
-            <Users size={14} className="text-p-faint" />
-            <span className="text-sm font-semibold text-p-ink2">Bill Splits</span>
-            {!loading && <span className="ml-auto text-xs text-p-faint">{splits.length} total</span>}
-          </div>
-
+        <div className="space-y-3">
           {loading ? (
-            <div className="p-5 space-y-3">{[0,1,2].map(i => <div key={i} className="h-14 bg-p-panel2 rounded-xl animate-pulse" />)}</div>
+            <div className="space-y-3">{[0, 1, 2].map(i => <div key={i} className="h-24 animate-pulse rounded-2xl border border-p-line bg-p-panel" />)}</div>
           ) : splits.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-16 text-center px-5">
-              <div className="p-4 rounded-2xl bg-p-panel2 mb-4"><QrCode size={28} className="text-p-faint" /></div>
-              <p className="text-p-ink2 font-semibold text-sm mb-1">No bill splits yet</p>
-              <p className="text-p-faint text-xs mb-4">Create one to generate a shared payment link.</p>
-              <button onClick={() => setView('create')} className="flex items-center gap-1.5 text-xs font-semibold text-p-accent-ink bg-p-accent hover:brightness-95 px-4 py-2 rounded-lg transition">
-                <Plus size={13} /> Create bill split
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-p-line bg-p-panel py-16 text-center px-5">
+              <p className="text-p-fg font-semibold text-sm mb-1">No bill splits yet</p>
+              <p className="text-p-muted text-xs mb-5">Create one to generate a shared payment link.</p>
+              <button onClick={() => setView('create')} className="flex items-center gap-2 rounded-full bg-p-accent px-5 py-2.5 text-sm font-semibold text-p-accent-ink transition hover:opacity-90">
+                <Plus size={14} /> Create bill split
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-p-line">
-              {splits.map((s: any) => {
-                const isOpen = expandedSplit === s.id
-                return (
-                  <div key={s.id}>
-                    <div className="flex items-center gap-3 px-5 py-3.5 cursor-pointer hover:bg-p-panel2 transition"
-                      onClick={() => setExpandedSplit(isOpen ? null : s.id)}>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-semibold text-p-fg">{s.title}</p>
-                        <p className="text-[11px] text-p-faint mt-0.5">
-                          {fmt(Number(s.total_amount_minor))} · {s.participant_count} participants
-                          {s.paid_count > 0 && <span className="ml-1.5 text-p-good font-medium">· {s.paid_count}/{s.participant_count} paid</span>}
-                        </p>
-                      </div>
-                      <StatusPill status={s.status} />
-                      <ChevronDown size={14} className={`text-p-faint transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+            splits.map((s: any) => {
+              const total = Number(s.participant_count) || 0
+              const paid = Number(s.paid_count) || 0
+              const pct = total ? Math.round((paid / total) * 100) : 0
+              const pillLabel = s.status === 'cancelled' ? 'Cancelled' : s.status === 'completed' ? 'Completed' : paid > 0 ? `${paid} of ${total} paid` : 'Waiting'
+              const pillCls = s.status === 'cancelled' ? 'bg-p-soft text-p-muted' : s.status === 'completed' ? 'bg-p-good/10 text-p-good' : 'bg-p-warn/15 text-p-warn'
+              return (
+                <div key={s.id} className="rounded-2xl border border-p-line bg-p-panel p-5 shadow-[0_2px_8px_rgba(10,20,15,0.04)] transition hover:bg-p-soft/40">
+                  <button onClick={() => openDetail(s.id)} disabled={detailLoading} className="w-full text-left focus:outline-none focus-visible:ring-4 focus-visible:ring-p-accent/20 rounded-xl">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[15px] font-semibold text-p-fg truncate">{s.title}</p>
+                      <span className={`whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium ${pillCls}`}>{pillLabel}</span>
                     </div>
-                    {isOpen && (
-                      <div className="px-5 pb-4 pt-1 bg-p-panel2 border-t border-p-line flex gap-2">
-                        <button onClick={() => openDetail(s.id)} disabled={detailLoading}
-                          className="flex items-center gap-1.5 text-xs font-semibold text-p-good border border-p-good/25 bg-p-panel px-3 py-1.5 rounded-lg transition">
-                          {detailLoading ? <Loader2 size={12} className="animate-spin" /> : <QrCode size={12} />} View link
-                        </button>
-                        {s.status === 'pending' && (
-                          <button onClick={() => cancelSplit(s.id)}
-                            className="flex items-center gap-1.5 text-xs text-p-bad border border-p-bad/25 bg-p-panel px-3 py-1.5 rounded-lg transition">
-                            <Trash2 size={12} /> Cancel
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
+                    <p className="mt-1 text-xs text-p-muted tabular-nums">{fmt(Number(s.total_amount_minor))} · {total} {total === 1 ? 'person' : 'people'}</p>
+                    <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-p-soft">
+                      <div className="h-full rounded-full bg-p-accent transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  </button>
+                  {s.status === 'pending' && (
+                    <div className="mt-3 flex justify-end">
+                      <button onClick={() => cancelSplit(s.id)} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-p-bad hover:bg-p-bad/10">
+                        <Trash2 size={12} /> Cancel split
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )
+            })
           )}
         </div>
       )}
