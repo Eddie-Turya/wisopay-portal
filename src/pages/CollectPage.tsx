@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 
 type Contact = { id: string; name: string; phone: string }
-type PushState = 'idle' | 'loading' | 'pending' | 'success' | 'failed'
+type PushState = 'idle' | 'loading' | 'pending' | 'unconfirmed' | 'success' | 'failed'
 
 function formatTZS(minor: number) {
   return `TZS ${minor.toLocaleString('en-TZ', { maximumFractionDigits: 0 })}`
@@ -50,7 +50,8 @@ function usePushCard(apiFn: (body: any) => Promise<any>, mode: 'live' | 'sandbox
       let attempts = 0
       pollRef.current = setInterval(async () => {
         attempts++
-        if (attempts > 60) { stopPoll(); setState('failed'); setError('Timed out — please check Transactions.'); return }
+        // No answer yet is not a failure: the customer can still approve, so don't invite a second charge.
+        if (attempts > 60) { stopPoll(); setState('unconfirmed'); return }
         try {
           const s = await api.collectStatus(paymentId)
           const status = (s.status || '').toUpperCase()
@@ -188,6 +189,24 @@ function PushForm({ hook, accent, listId, buttonLabel, pushType }: {
           Ask the customer to approve the {pushType === 'pesa' ? 'in-app notification' : 'USSD prompt'} on their phone
         </p>
         <button onClick={reset} className="text-xs text-p-faint hover:text-p-fg underline underline-offset-2 transition-colors">Cancel</button>
+      </div>
+    )
+  }
+
+  if (state === 'unconfirmed') {
+    return (
+      <div className="flex flex-col items-center text-center py-10 gap-5">
+        <div className="w-20 h-20 rounded-full bg-p-warn/10 flex items-center justify-center">
+          <Loader2 size={32} className="text-p-warn" />
+        </div>
+        <div className="space-y-1 max-w-sm">
+          <p className="text-base font-bold text-p-fg">No answer yet</p>
+          <p className="text-sm text-p-muted leading-relaxed">
+            The customer may still approve this payment. Check Payments before you send another request, so they are not charged twice.
+          </p>
+        </div>
+        <a href="/portal/payments" className="text-sm font-semibold text-p-green-ink underline underline-offset-2">Check Payments</a>
+        <button onClick={reset} className="text-xs text-p-faint hover:text-p-fg underline underline-offset-2 transition-colors">New collection</button>
       </div>
     )
   }
