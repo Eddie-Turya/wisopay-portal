@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { useRouter, useSearchParams } from "../next";
 import { ArrowUpFromLine, Landmark, Send } from "lucide-react";
 import { money, NETWORKS } from "../data";
-import { useLive } from "../live";
+import { useApi, useLive } from "../live";
 import { useAccount } from "../account";
 import { Button, PageHeader, Status, cx, td, th, trHover } from "../ui";
 import { NetworkDot } from "../ui";
@@ -48,6 +48,9 @@ export function BalancesPayouts() {
     }
     return rows.sort((x, y) => y.at - x.at).slice(0, 6);
   }, [live.payments]);
+  // Money taken in other currencies: shown on its own, never added to the TZS balance.
+  const other = useApi<{ data: { currency: string; net: number; count: number }[] }>("/dashboard/other-balances", "live");
+  const kes = other.data?.data.find((x) => x.currency === "KES");
   const counts: Record<Tab, number> = { wallets: 0, withdrawals: live.settlements.length, payouts: live.payouts.length };
 
   return (
@@ -126,7 +129,18 @@ export function BalancesPayouts() {
                     <td className={cx(td, "text-right tabular-nums text-p-muted")}>{money(held, "TZS")}</td>
                     <td className={cx(td, "pr-6")}><Status s="active" /></td>
                   </tr>
-                  {[["Kenyan Shilling", "KES · Kenya"], ["US Dollar", "USD · card settlements"]].map(([name, sub]) => (
+                  {kes && (
+                    <tr className="border-t border-p-line">
+                      <td className={cx(td, "pl-6")}>
+                        <p className="font-medium">{tr("Kenyan Shilling")}</p>
+                        <p className="text-xs text-p-faint">{kes.count} {tr("payments collected · withdrawal not available yet")}</p>
+                      </td>
+                      <td className={cx(td, "text-right font-semibold tabular-nums")}>{money(kes.net, "KES")}</td>
+                      <td className={cx(td, "text-right text-p-faint")}>—</td>
+                      <td className={cx(td, "pr-6 text-xs text-p-muted")}>{tr("Held")}</td>
+                    </tr>
+                  )}
+                  {[...(kes ? [] : [["Kenyan Shilling", "KES · Kenya"]]), ["US Dollar", "USD · card settlements"]].map(([name, sub]) => (
                     <tr key={name} className="border-t border-p-line">
                       <td className={cx(td, "pl-6")}>
                         <p className="font-medium">{tr(name)}</p>

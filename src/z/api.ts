@@ -409,8 +409,9 @@ export async function api<T = unknown>(path: string, o: Opts = {}): Promise<T> {
     case 'fees': {
       return R(await wiso('GET', '/fees'))
     }
-    case 'payment-methods': {
-      return R(await wiso('GET', '/payment-methods'))
+    case 'other-balances': {
+      const s = await wiso('GET', '/settlements')
+      return R({ data: s.otherCurrencies ?? [] })
     }
     case 'sessions': {
       if (method === 'DELETE' && id) return R(await wiso('DELETE', `/sessions/${id}`))

@@ -573,7 +573,7 @@ function CardForm({ mode }: { mode: 'live' | 'sandbox' }) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-type Method = 'ussd' | 'pesa' | 'card' | 'link'
+type Method = 'ussd' | 'pesa' | 'card' | 'link' | 'kenya'
 
 const METHODS: { id: Method; label: string; sublabel: string; icon: React.ReactNode; gradient: string; desc: string }[] = [
   {
@@ -608,6 +608,14 @@ const METHODS: { id: Method; label: string; sublabel: string; icon: React.ReactN
     gradient: 'from-blue-500 to-indigo-600',
     desc: 'Generate a link you can share via WhatsApp, SMS or email — customer enters their own number.',
   },
+  {
+    id: 'kenya',
+    label: 'Mobile money (Kenya)',
+    sublabel: 'M-PESA · KES',
+    icon: <Smartphone size={18} />,
+    gradient: 'from-green-600 to-emerald-700',
+    desc: 'Send an M-PESA prompt to a Kenyan customer. The payment is in Kenyan shillings (KES).',
+  },
 ]
 
 const ACCENTS: Record<Method, AccentSet> = {
@@ -632,6 +640,13 @@ const ACCENTS: Record<Method, AccentSet> = {
     spinnerText: 'text-p-ink2',
     gradient: 'from-slate-700 to-slate-900 hover:from-slate-800 hover:to-black',
   },
+  kenya: {
+    ring: 'focus:ring-green-600/20 focus:border-green-500',
+    btn: 'from-green-600 to-emerald-700',
+    pulseBg: 'bg-p-good/10',
+    spinnerText: 'text-p-green-ink',
+    gradient: 'from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800',
+  },
   link: {
     ring: 'focus:ring-blue-500/20 focus:border-blue-400',
     btn: 'from-blue-500 to-indigo-600',
@@ -642,9 +657,107 @@ const ACCENTS: Record<Method, AccentSet> = {
 }
 
 
+const KENYA_BTN = 'w-full h-12 rounded-xl bg-p-accent px-5 text-sm font-semibold text-white disabled:opacity-50 transition-opacity'
+
+/* Kenya mobile money (M-PESA, KES). Polls the payment status the same way the TZS push forms do. */
+function KenyaForm({ mode }: { mode: 'live' | 'sandbox' }) {
+  const [phone, setPhone] = useState('')
+  const [amount, setAmount] = useState('')
+  const [desc, setDesc] = useState('')
+  const [state, setState] = useState<'idle' | 'loading' | 'pending' | 'unconfirmed' | 'success' | 'failed'>('idle')
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(0)
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  useEffect(() => () => { if (pollRef.current) clearInterval(pollRef.current) }, [])
+  const stop = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null } }
+
+  async function send() {
+    const amountMinor = Math.round(Number(amount))
+    if (!phone.trim() || !amountMinor) { setError('Phone and amount are required'); return }
+    if (amountMinor < 1 || amountMinor > 150000) { setError('Amount must be between KES 1 and KES 150,000'); return }
+    setError(''); setState('loading'); stop()
+    try {
+      const res = await api.collectKenya({ country: 'KEN', operator: 'MPESA_KEN', phone: phone.trim(), amount_minor: amountMinor, description: desc || undefined, envType: mode })
+      const first = String(res.status || '').toUpperCase()
+      if (first === 'FAILED') { setError('The payment could not be started. Check the number and try again.'); setState('failed'); return }
+      setState('pending')
+      const paymentId = res.payment_id
+      let attempts = 0
+      pollRef.current = setInterval(async () => {
+        attempts++
+        if (attempts > 60) { stop(); setState('unconfirmed'); return }
+        try {
+          const s = await api.collectStatus(paymentId)
+          const st = String(s.status || '').toUpperCase()
+          if (st === 'COMPLETED') { stop(); setDone(amountMinor); setState('success') }
+          else if (['FAILED', 'CANCELLED', 'EXPIRED'].includes(st)) { stop(); setError('Payment declined or cancelled.'); setState('failed') }
+        } catch { /* keep polling */ }
+      }, 3000)
+    } catch (e: any) {
+      setError(e?.message || 'Could not start the payment')
+      setState('failed')
+    }
+  }
+
+  if (state === 'success') {
+    return (
+      <div className="flex flex-col items-center text-center py-10 gap-4">
+        <CheckCircle2 size={38} className="text-p-good" />
+        <p className="text-3xl font-bold text-p-fg tabular-nums">KES {done.toLocaleString('en-KE')}</p>
+        <p className="text-sm text-p-muted">Payment received.</p>
+        <button className={KENYA_BTN} onClick={() => { setPhone(''); setAmount(''); setDesc(''); setState('idle') }}>New payment</button>
+      </div>
+    )
+  }
+  if (state === 'unconfirmed') {
+    return (
+      <div className="flex flex-col items-center text-center py-10 gap-3">
+        <p className="text-base font-bold text-p-fg">No answer yet</p>
+        <p className="text-sm text-p-muted max-w-sm">The customer may still approve this payment. Check Payments before you send another request, so they are not charged twice.</p>
+        <a href="/portal/payments" className="text-sm font-semibold text-p-green-ink underline underline-offset-2">Check Payments</a>
+        <button className="text-xs text-p-faint underline underline-offset-2" onClick={() => setState('idle')}>New collection</button>
+      </div>
+    )
+  }
+  if (state === 'pending') {
+    return (
+      <div className="flex flex-col items-center text-center py-10 gap-3">
+        <Loader2 size={28} className="animate-spin text-p-green-ink" />
+        <p className="text-sm text-p-fg">Waiting for the customer to approve the M-PESA prompt…</p>
+        <p className="text-xs text-p-muted">This page updates by itself.</p>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-4">
+      <div>
+        <label className="text-xs font-medium text-p-muted">Customer M-PESA number</label>
+        <input className={inputCls('')} value={phone} onChange={e => setPhone(e.target.value)} placeholder="0712 345 678" inputMode="tel" />
+      </div>
+      <div>
+        <label className="text-xs font-medium text-p-muted">Amount (KES)</label>
+        <input className={inputCls('')} value={amount} onChange={e => setAmount(e.target.value)} placeholder="1000" inputMode="numeric" />
+      </div>
+      <div>
+        <label className="text-xs font-medium text-p-muted">Description (optional)</label>
+        <input className={inputCls('')} value={desc} onChange={e => setDesc(e.target.value)} />
+      </div>
+      <p className="text-xs text-p-muted">Money collected in KES is kept apart from your TZS balance. Withdrawing KES is not available yet. <a className="underline" href="/portal/settings?tab=fees">See fees</a></p>
+      {error && <p className="text-sm text-p-bad">{error}</p>}
+      <button className={KENYA_BTN} onClick={send} disabled={state === 'loading'}>{state === 'loading' ? 'Sending…' : 'Send M-PESA request'}</button>
+    </div>
+  )
+}
+
 export function CollectPage() {
   const { mode } = useEnv()
   const [method, setMethod] = useState<Method>('ussd')
+  const [kenyaOn, setKenyaOn] = useState(false)
+  useEffect(() => { api.collectOptions().then(o => setKenyaOn(!!o.kenya)).catch(() => setKenyaOn(false)) }, [])
+  // Kenya has no test mode, so it is offered in live mode only
+  const methods = METHODS.filter(m => m.id !== 'kenya' || (kenyaOn && mode === 'live'))
+  useEffect(() => { if (method === 'kenya' && mode !== 'live') setMethod('ussd') }, [method, mode])
 
   const ussdHook = usePushCard(api.collectUssd,       mode)
   const pesaHook = usePushCard(api.collectSelcomPesa, mode)
@@ -669,7 +782,7 @@ export function CollectPage() {
 
         {/* Method selector */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-7">
-          {METHODS.map(m => {
+          {methods.map(m => {
             const isActive = method === m.id
             return (
               <button
@@ -727,6 +840,9 @@ export function CollectPage() {
               {method === 'link' && (
                 <LinkForm mode={mode} />
               )}
+              {method === 'kenya' && (
+                <KenyaForm mode={mode} />
+              )}
             </div>
           </div>
 
@@ -754,7 +870,9 @@ export function CollectPage() {
               <p className="mt-4 text-sm text-p-muted leading-relaxed">
                 {method === 'card'
                   ? "Your customer enters their card details on Selcom's secure page. WisoPay never sees the card number."
-                  : 'Share the link by WhatsApp, SMS or email. It opens on any phone or computer and expires after the time you choose.'}
+                  : method === 'kenya'
+                    ? 'The customer gets an M-PESA prompt on their phone and enters their PIN. This page updates when it is done.'
+                    : 'Share the link by WhatsApp, SMS or email. It opens on any phone or computer and expires after the time you choose.'}
               </p>
             )}
           </aside>
@@ -766,6 +884,7 @@ export function CollectPage() {
           {method === 'pesa' && 'Customer must have the Selcom Pesa app installed and logged in'}
           {method === 'card' && 'Card details are entered on Selcom\'s secure page, never in WisoPay'}
           {method === 'link' && 'Links expire after the selected duration — generate a new one if needed'}
+          {method === 'kenya' && 'Kenya only: M-PESA prompts in Kenyan shillings (KES)'}
         </p>
       </div>
     </Layout>
