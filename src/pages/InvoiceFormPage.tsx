@@ -320,18 +320,21 @@ export function InvoiceFormPage() {
         />
       )}
 
-      <div className="px-4 sm:px-6 pt-6 sm:pt-8 pb-1 flex items-center gap-4">
-        <button onClick={() => navigate('/invoices')} className="text-p-faint hover:text-p-fg transition">
-          <ArrowLeft size={18} />
-        </button>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-p-fg">{isEdit ? 'Edit Invoice' : 'New Invoice'}</h1>
-          <p className="text-xs text-p-faint">Fill in the details and send or save as draft</p>
+      <div className="px-4 sm:px-8 pt-8 pb-1 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <button onClick={() => navigate('/invoices')} aria-label="Back to invoices" className="mt-2 text-p-faint hover:text-p-fg transition">
+            <ArrowLeft size={18} />
+          </button>
+          <div>
+            <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-p-fg">{isEdit ? 'Edit invoice' : 'New invoice'}</h1>
+            <p className="mt-1.5 text-[15px] text-p-muted">Fill in the details, then send it or save it as a draft.</p>
+          </div>
         </div>
       </div>
 
-      <div className="p-4 sm:p-6">
-        <div className="max-w-3xl mx-auto space-y-5">
+      <div className="px-4 sm:px-8 py-6">
+        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="min-w-0 space-y-5">
 
           {/* Customer */}
           <div className="bg-p-panel rounded-xl border border-p-line shadow-sm p-5">
@@ -516,7 +519,7 @@ export function InvoiceFormPage() {
             </div>
           )}
 
-          <div className="flex gap-3">
+          <div className="flex flex-wrap gap-3">
             <button onClick={() => save(false)} disabled={saving || sending}
               className="flex items-center gap-2 px-4 py-2.5 border border-p-line rounded-lg text-sm font-semibold text-p-ink2 hover:bg-p-panel2 disabled:opacity-40 transition">
               <Save size={15} /> {saving ? 'Saving…' : 'Save Draft'}
@@ -530,6 +533,40 @@ export function InvoiceFormPage() {
               <Send size={15} /> {sending ? 'Sending…' : 'Save & Send'}
             </button>
           </div>
+        </div>
+
+        <aside className="rounded-2xl border border-p-line bg-p-panel p-6 shadow-[0_2px_8px_rgba(10,20,15,0.04)] xl:sticky xl:top-24">
+          <p className="text-xs font-medium text-p-faint">Customer preview</p>
+          <div className="mt-4 flex items-start justify-between gap-3">
+            <div>
+              <p className="font-semibold text-p-fg">{merchant?.name || merchant?.business_name || 'Your business'}</p>
+              <p className="text-xs text-p-muted">{merchant?.country || ''}</p>
+            </div>
+            <div className="text-right">
+              <p className="text-[11px] font-medium text-p-faint">INVOICE</p>
+              <p className="font-mono text-sm">{isEdit ? 'Draft' : 'New'}</p>
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-3 gap-3 text-xs">
+            <div><p className="text-p-faint">Bill to</p><p className="mt-0.5 truncate text-p-fg">{customerName || '—'}</p></div>
+            <div><p className="text-p-faint">Issued</p><p className="mt-0.5 text-p-fg">{new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</p></div>
+            <div><p className="text-p-faint">Due</p><p className="mt-0.5 text-p-fg">{dueDate ? new Date(dueDate).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'}</p></div>
+          </div>
+          <ul className="mt-5 divide-y divide-p-line text-sm">
+            {items.filter(i => i.description || Number(i.unit_price)).map((i, idx) => (
+              <li key={idx} className="flex items-center justify-between gap-3 py-2.5">
+                <span className="min-w-0 truncate">{i.description || '—'}{Number(i.quantity) > 1 ? ` × ${i.quantity}` : ''}</span>
+                <span className="tabular-nums">{fmt(Math.round(Number(i.unit_price) * Number(i.quantity)))}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 flex items-baseline justify-between">
+            <span className="text-sm text-p-muted">Total due</span>
+            <span className="text-[22px] font-semibold tabular-nums text-p-fg">{currency} {fmt(total)}</span>
+          </div>
+          <div className="mt-4 w-full rounded-full bg-p-accent py-2.5 text-center text-sm font-semibold text-p-accent-ink opacity-90">Pay {currency} {fmt(total)}</div>
+          <p className="mt-3 text-xs text-p-faint">Pay by mobile money or card</p>
+        </aside>
         </div>
       </div>
     </Layout>
