@@ -3,7 +3,7 @@ import { Layout } from '../components/Layout'
 import { api } from '../api'
 import {
   Play, Copy, Check,
-  FlaskConical, Clock, AlertCircle, CheckCircle2, XCircle
+  Clock, AlertCircle, CheckCircle2, XCircle
 } from 'lucide-react'
 
 const BASE = 'https://wisopay.io'
@@ -68,11 +68,11 @@ const ENDPOINTS = [
 ]
 
 function methodColor(method: string) {
-  if (method === 'POST') return 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20'
-  if (method === 'GET') return 'bg-blue-500/15 text-blue-400 border-blue-500/20'
-  if (method === 'PATCH') return 'bg-amber-500/15 text-amber-400 border-amber-500/20'
-  if (method === 'DELETE') return 'bg-red-500/15 text-red-400 border-red-500/20'
-  return 'bg-slate-500/15 text-p-faint border-slate-500/20'
+  if (method === 'POST') return 'bg-p-good/10 text-p-good border-p-good/20'
+  if (method === 'GET') return 'bg-p-info/10 text-p-info border-p-info/20'
+  if (method === 'PATCH') return 'bg-p-warn/15 text-p-warn border-p-warn/25'
+  if (method === 'DELETE') return 'bg-p-bad/10 text-p-bad border-p-bad/20'
+  return 'bg-p-soft text-p-muted border-p-line'
 }
 
 function statusColor(status: number) {
@@ -204,15 +204,10 @@ export function PlaygroundPage() {
 
   return (
     <Layout>
-      <div className="px-4 sm:px-6 pt-6 sm:pt-8 pb-1 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-lg bg-violet-100 flex items-center justify-center">
-            <FlaskConical size={16} className="text-violet-600" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-p-fg">API Playground</h1>
-            <p className="text-xs text-p-faint">Test API calls against your sandbox — real responses, no real money</p>
-          </div>
+      <div className="px-4 sm:px-8 pt-8 pb-2 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] text-p-fg">Playground</h1>
+          <p className="mt-1.5 text-[15px] text-p-muted">Test API calls against your sandbox — real responses, no real money.</p>
         </div>
         <button
           onClick={() => setShowHistory(!showHistory)}
@@ -235,14 +230,14 @@ export function PlaygroundPage() {
                   onClick={() => setSelectedId(ep.id)}
                   className={`w-full text-left px-4 py-2.5 flex items-center gap-2.5 transition-colors ${
                     selectedId === ep.id
-                      ? 'bg-violet-50 border-r-2 border-violet-500'
-                      : 'hover:bg-p-panel2'
+                      ? 'bg-p-green-soft'
+                      : 'hover:bg-p-soft'
                   }`}
                 >
                   <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded border font-mono ${methodColor(ep.method)}`}>
                     {ep.method}
                   </span>
-                  <span className={`text-xs font-medium truncate ${selectedId === ep.id ? 'text-violet-700' : 'text-p-ink2'}`}>
+                  <span className={`text-xs font-medium truncate ${selectedId === ep.id ? 'text-p-fg' : 'text-p-ink2'}`}>
                     {ep.label}
                   </span>
                 </button>
@@ -278,11 +273,11 @@ export function PlaygroundPage() {
           {/* Endpoint */}
           <div>
             <label className="block text-xs font-semibold text-p-muted uppercase tracking-wide mb-1.5">Endpoint</label>
-            <div className="flex items-center gap-2 bg-gray-900 rounded-lg px-4 py-2.5">
+            <div className="flex items-center gap-2 bg-p-soft rounded-xl px-4 py-3">
               <span className={`text-xs font-bold font-mono px-2 py-0.5 rounded border ${methodColor(endpoint.method)}`}>
                 {endpoint.method}
               </span>
-              <code className="text-sm text-slate-200 font-mono">{BASE}{endpoint.path}</code>
+              <code className="text-sm text-p-fg font-mono">{BASE}{endpoint.path}</code>
             </div>
             <p className="text-xs text-p-faint mt-1.5">{endpoint.desc}</p>
           </div>
@@ -376,7 +371,7 @@ export function PlaygroundPage() {
           <button
             onClick={send}
             disabled={sending}
-            className="w-full flex items-center justify-center gap-2 bg-violet-600 hover:bg-violet-700 disabled:opacity-60 text-white font-semibold text-sm py-3 rounded-xl transition"
+            className="w-full flex items-center justify-center gap-2 bg-p-accent hover:opacity-90 disabled:opacity-60 text-p-accent-ink font-semibold text-sm py-3 rounded-full transition"
           >
             <Play size={15} className={sending ? 'animate-pulse' : ''} />
             {sending ? 'Sending…' : 'Send Request'}
