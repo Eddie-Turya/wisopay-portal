@@ -406,6 +406,9 @@ export async function api<T = unknown>(path: string, o: Opts = {}): Promise<T> {
       throw soon('This team action')
     }
 
+    case 'fees': {
+      return R(await wiso('GET', '/fees'))
+    }
     case 'payment-methods': {
       return R(await wiso('GET', '/payment-methods'))
     }

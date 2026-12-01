@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 
 import { useState } from "react";
 import Link, { useRouter, useSearchParams } from "../next";
-import { BookOpen, Bell, KeyRound, Lock, Landmark, Laptop, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Users, Webhook } from "lucide-react";
+import { BookOpen, Bell, KeyRound, Lock, Landmark, Laptop, Percent, Plus, RefreshCw, ShieldCheck, Smartphone, Trash2, Users, Webhook } from "lucide-react";
 import { date } from "../data";
 import { api, ApiError } from "../api";
 import { useApi, useLive } from "../live";
@@ -361,7 +361,7 @@ function KeyRow({ label, hint, value, actions }: { label: string; hint: string; 
 
 /* ================= Settings ================= */
 
-type Tab = "business" | "team" | "accounts" | "notifications" | "security";
+type Tab = "business" | "team" | "accounts" | "fees" | "notifications" | "security";
 const ROLES = [
   ["ADMIN", "Admin"],
   ["VIEWER", "View only"],
@@ -379,6 +379,64 @@ const device = (ua: string | null) => {
   const br = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
   return `${os} · ${br}`;
 };
+
+/* Read-only fee table. Operator fees are charged at cost and shown as such. */
+type FeeTable = {
+  feeBearer: "merchant" | "customer";
+  rates: { country: string; currency: string; ratePercent: number; operatorFeeNote: string | null }[];
+  kesOperatorBands: { below: number; fixed: number }[];
+  example: { currency: string; amount: number; ourFee: number; operatorFee: number; totalFee: number; merchantReceives: number };
+};
+function FeesPanel() {
+  const fees = useApi<FeeTable>("/dashboard/fees");
+  const f = fees.data;
+  const fmt = (n: number) => n.toLocaleString("en-US");
+  return (
+    <Card title={tr("Fees")}>
+      {!f && !fees.error && <p className="text-sm text-p-muted">{tr("Loading…")}</p>}
+      {fees.error && <p className="text-sm text-p-muted">{tr("Could not load fees.")}</p>}
+      {f && (
+        <div className="space-y-5">
+          <p className="text-sm text-p-muted">
+            {f.feeBearer === "customer" ? tr("Fees are paid by your customer.") : tr("Fees are deducted from your payments.")}
+          </p>
+          <table className="w-full text-sm">
+            <thead className="bg-p-soft">
+              <tr><th className={th}>{tr("Country")}</th><th className={th}>{tr("Currency")}</th><th className={cx(th, "text-right")}>{tr("Our rate")}</th></tr>
+            </thead>
+            <tbody>
+              {f.rates.map((r) => (
+                <tr key={r.currency} className="border-t border-p-line">
+                  <td className={td}>{r.country}<p className="text-xs text-p-faint">{r.operatorFeeNote ?? tr("Mobile money")}</p></td>
+                  <td className={td}>{r.currency}</td>
+                  <td className={cx(td, "text-right tabular-nums")}>{r.ratePercent}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div>
+            <p className="text-sm font-medium text-p-fg">{tr("Kenya operator fee (at cost), KES")}</p>
+            <table className="mt-2 w-full text-xs">
+              <tbody>
+                {f.kesOperatorBands.map((b) => (
+                  <tr key={b.below} className="border-t border-p-line">
+                    <td className="py-1.5 text-p-muted">{tr("Under")} {fmt(b.below)}</td>
+                    <td className="py-1.5 text-right tabular-nums">{fmt(b.fixed)} + 1%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="rounded-xl bg-p-soft p-4 text-sm">
+            <p className="font-medium text-p-fg">{tr("Example: KES")} {fmt(f.example.amount)} {tr("collected")}</p>
+            <p className="text-p-muted">{tr("Our rate")}: {fmt(f.example.ourFee)} · {tr("Operator fee")}: {fmt(f.example.operatorFee)} · {tr("Total fee")}: {fmt(f.example.totalFee)}</p>
+            <p className="mt-1 font-semibold text-p-fg">{tr("You receive")}: KES {fmt(f.example.merchantReceives)}</p>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 export function SettingsView() {
   const toast = useToast();
@@ -419,6 +477,7 @@ export function SettingsView() {
           ["business", "Business", Landmark],
           ["team", "Team", Users],
           ["accounts", "Payout accounts", Landmark],
+          ["fees", "Fees", Percent],
           ["notifications", "Notifications", Bell],
           ["security", "Security", ShieldCheck],
         ] as const).map(([v, label, Icon]) => (
@@ -576,6 +635,8 @@ export function SettingsView() {
           )}
         </div>
       )}
+
+      {tab === "fees" && <FeesPanel />}
 
       {tab === "notifications" && (
         <Card title={tr("Email & WhatsApp alerts")}>
