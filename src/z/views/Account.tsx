@@ -132,7 +132,7 @@ export function Developers() {
           <header className="flex flex-wrap items-center justify-between gap-3 px-6 pt-5 pb-4">
             <div>
               <h2 className="text-[17px] font-semibold">{tr("Endpoints")}</h2>
-              <p className="mt-0.5 text-[13px] text-p-muted">{tr("We POST events to these URLs and retry up to 5 times (30s, 2m, 10m, 1h, 6h).")}</p>
+              <p className="mt-0.5 text-[13px] text-p-muted">{tr("We POST events to these URLs. If you do not answer with 2xx, we try again, up to 5 attempts over about a minute.")}</p>
             </div>
             <button onClick={() => setAddHook(true)} className="inline-flex h-10 items-center gap-2 rounded-full bg-p-accent px-5 text-sm font-semibold text-p-accent-ink shadow-[0_2px_8px_rgba(14,186,129,0.25)] transition hover:opacity-90">
               <Plus className="h-4 w-4" /> {tr("Add endpoint")}

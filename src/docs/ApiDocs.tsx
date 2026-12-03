@@ -989,7 +989,15 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
 
         <Section id="webhooks" title="Receiving events" aside={<Code title="What we send" sample={S.webhookPayload} />}>
           <p>Add your endpoint in the portal under <a href={webhooksHref}>Developers → Webhooks</a>. It must be HTTPS. You get a signing secret (<C>whsec_…</C>) once, when you add it.</p>
-          <p>We send <C>payment.completed</C> when a payment succeeds, and <C>payout.completed</C>, <C>payout.failed</C> and <C>payout.reversed</C> for your payouts (the payout object is in <C>data</C>). Failed payments and refunds don’t send webhooks yet: check them with <a href="#retrieve-payment" onClick={(e) => { e.preventDefault(); go('retrieve-payment') }}>Retrieve a payment</a>.</p>
+          <p><strong>Always read <C>event</C> and <C>data.status</C> before you act.</strong> Not every event means you were paid.</p>
+          <ul>
+            <li><C>payment.completed</C>: the payment succeeded.</li>
+            <li><C>payment.failed</C>: it was declined, cancelled or not approved. If the money arrives later you also get <C>payment.completed</C>.</li>
+            <li><C>payment.pending</C>: the customer has been asked to approve. Do not fulfil on this.</li>
+            <li><C>refund.created</C> and <C>refund.completed</C>: <C>data</C> is the refund object, with <C>merchant_reference</C> of the payment.</li>
+            <li><C>payout.completed</C>, <C>payout.failed</C> and <C>payout.reversed</C>: <C>data</C> is the payout object.</li>
+          </ul>
+          <p>Events can arrive in any order. Choose which ones you receive when you add the endpoint.</p>
           <ul>
             <li>Reply with any <C>2xx</C> within 10 seconds. Do slow work after replying.</li>
             <li>If we don’t get a <C>2xx</C>, we try again, up to 5 attempts in all over about a minute, then stop. So don’t rely on the webhook alone (see <a href="#confirm" onClick={(e) => { e.preventDefault(); go('confirm') }}>Confirm before you fulfil</a>).</li>
