@@ -794,12 +794,14 @@ function MobileMoneyForm({ mode, cfg }: { mode: 'live' | 'sandbox'; cfg: MobileC
 export function CollectPage() {
   const { mode } = useEnv()
   const [method, setMethod] = useState<Method>('ussd')
-  const [mobileOn, setMobileOn] = useState(false)
-  useEffect(() => { api.collectOptions().then(o => setMobileOn(!!(o.pawapay ?? o.kenya))).catch(() => setMobileOn(false)) }, [])
+  // The countries an admin has approved for this merchant (empty while the platform switch is off)
+  const [approved, setApproved] = useState<string[]>([])
+  useEffect(() => { api.collectOptions().then(o => setApproved(o.countries ?? (o.kenya ? ['KEN'] : []))).catch(() => setApproved([])) }, [])
   // Kenya and Uganda have no test mode, so they are offered in live mode only
   const abroad = (id: Method) => id === 'kenya' || id === 'uganda'
-  const methods = METHODS.filter(m => !abroad(m.id) || (mobileOn && mode === 'live'))
-  useEffect(() => { if (abroad(method) && mode !== 'live') setMethod('ussd') }, [method, mode])
+  const iso3: Partial<Record<Method, string>> = { kenya: 'KEN', uganda: 'UGA' }
+  const methods = METHODS.filter(m => !abroad(m.id) || (mode === 'live' && approved.includes(iso3[m.id]!)))
+  useEffect(() => { if (abroad(method) && (mode !== 'live' || !approved.includes(iso3[method]!))) setMethod('ussd') }, [method, mode, approved])
 
   const ussdHook = usePushCard(api.collectUssd,       mode)
   const pesaHook = usePushCard(api.collectSelcomPesa, mode)

@@ -156,7 +156,7 @@ export const api = {
   dispute: (id: string) => req<any>('GET', `/disputes/${encodeURIComponent(id)}`),
   disputeRespond: (id: string, message: string) => req<any>('POST', `/disputes/${encodeURIComponent(id)}/respond`, { message }),
   supportHistory: (conversationId?: string | null) => req<any>('GET', `/support/chat${conversationId ? `?conversation_id=${encodeURIComponent(conversationId)}` : ''}`),
-  collectOptions: () => req<{ card: boolean; cardRatePercent: number | null; kenya?: boolean; pawapay?: boolean }>('GET', '/collect/options'),
+  collectOptions: () => req<{ card: boolean; cardRatePercent: number | null; kenya?: boolean; pawapay?: boolean; countries?: string[] }>('GET', '/collect/options'),
   collectCard: (body: { amount_minor: number; name: string; email: string; phone: string; description?: string; send_sms?: boolean; envType?: 'live' | 'sandbox' }) =>
     req<any>('POST', '/collect/card', body),
   createPaymentLink: (body: { amount_minor: number; currency?: string; description?: string; expires_in_hours?: number; envType?: 'live' | 'sandbox' }) =>
