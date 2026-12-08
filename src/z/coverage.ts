@@ -60,6 +60,7 @@ export const TIER_LABEL: Record<PriceTier, string> = { standard: "Standard", hig
 export const MARKETS: Market[] = [
   { key: "TZ-TZS", code: "TZ", name: "Tanzania", flag: "🇹🇿", currency: "TZS", dial: "+255", providers: ["mpesa_tz", "airtel", "mixx", "halopesa"], tier: "standard" },
   { key: "KE-KES", code: "KE", name: "Kenya", flag: "🇰🇪", currency: "KES", dial: "+254", providers: ["mpesa_ke"], tier: "standard" },
+  { key: "UG-UGX", code: "UG", name: "Uganda", flag: "🇺🇬", currency: "UGX", dial: "+256", providers: ["mtn", "airtel"], tier: "standard" },
 ];
 
 export const CURRENCY_NAMES: Record<string, string> = {

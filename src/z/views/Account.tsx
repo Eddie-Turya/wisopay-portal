@@ -387,6 +387,9 @@ type FeeTable = {
   kesOperatorBands: { below: number; fixed: number }[];
   example: { currency: string; amount: number; ourFee: number; operatorFee: number; totalFee: number; merchantReceives: number };
   upcoming: { currency: string; ratePercent: number; effectiveAt: string } | null;
+  upcomingUgx?: { currency: string; ratePercent: number; effectiveAt: string } | null;
+  ugxOperatorPercents?: { operator: string; percent: number }[];
+  exampleUgx?: { currency: string; amount: number; operator: string; ourFee: number; operatorFee: number; totalFee: number; merchantReceives: number };
 };
 function FeesPanel() {
   const fees = useApi<FeeTable>("/dashboard/fees");
@@ -415,12 +418,12 @@ function FeesPanel() {
               ))}
             </tbody>
           </table>
-          {f.upcoming && (
-            <div className="rounded-xl border border-p-warn/30 bg-p-warn/10 p-4 text-sm">
-              <p className="font-medium text-p-fg">{tr("Coming up")}: {f.upcoming.currency} {tr("rate")} {f.upcoming.ratePercent}% {tr("from")} {new Date(f.upcoming.effectiveAt).toLocaleDateString()}</p>
+          {[f.upcoming, f.upcomingUgx].filter((u): u is NonNullable<typeof u> => !!u).map((u) => (
+            <div key={u.currency} className="rounded-xl border border-p-warn/30 bg-p-warn/10 p-4 text-sm">
+              <p className="font-medium text-p-fg">{tr("Coming up")}: {u.currency} {tr("rate")} {u.ratePercent}% {tr("from")} {new Date(u.effectiveAt).toLocaleDateString()}</p>
               <p className="text-xs text-p-muted">{tr("Payments made before that date keep the current rate.")}</p>
             </div>
-          )}
+          ))}
           <div>
             <p className="text-sm font-medium text-p-fg">{tr("Kenya operator fee (at cost), KES")}</p>
             <table className="mt-2 w-full text-xs">
@@ -439,6 +442,28 @@ function FeesPanel() {
             <p className="text-p-muted">{tr("Our rate")}: {fmt(f.example.ourFee)} · {tr("Operator fee")}: {fmt(f.example.operatorFee)} · {tr("Total fee")}: {fmt(f.example.totalFee)}</p>
             <p className="mt-1 font-semibold text-p-fg">{tr("You receive")}: KES {fmt(f.example.merchantReceives)}</p>
           </div>
+          {f.ugxOperatorPercents && (
+            <div>
+              <p className="text-sm font-medium text-p-fg">{tr("Uganda operator fee (at cost), UGX")}</p>
+              <table className="mt-2 w-full text-xs">
+                <tbody>
+                  {f.ugxOperatorPercents.map((o) => (
+                    <tr key={o.operator} className="border-t border-p-line">
+                      <td className="py-1.5 text-p-muted">{o.operator}</td>
+                      <td className="py-1.5 text-right tabular-nums">{o.percent}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {f.exampleUgx && (
+            <div className="rounded-xl bg-p-soft p-4 text-sm">
+              <p className="font-medium text-p-fg">{tr("Example: UGX")} {fmt(f.exampleUgx.amount)} {tr("collected")} ({f.exampleUgx.operator})</p>
+              <p className="text-p-muted">{tr("Our rate")}: {fmt(f.exampleUgx.ourFee)} · {tr("Operator fee")}: {fmt(f.exampleUgx.operatorFee)} · {tr("Total fee")}: {fmt(f.exampleUgx.totalFee)}</p>
+              <p className="mt-1 font-semibold text-p-fg">{tr("You receive")}: UGX {fmt(f.exampleUgx.merchantReceives)}</p>
+            </div>
+          )}
         </div>
       )}
     </Card>

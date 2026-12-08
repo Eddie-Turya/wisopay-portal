@@ -50,7 +50,9 @@ export function BalancesPayouts() {
   }, [live.payments]);
   // Money taken in other currencies: shown on its own, never added to the TZS balance.
   const other = useApi<{ data: { currency: string; net: number; count: number }[] }>("/dashboard/other-balances", "live");
-  const kes = other.data?.data.find((x) => x.currency === "KES");
+  // Currencies collected through the mobile money partner: a row each, with the balance once there is one.
+  const ABROAD: [string, string, string][] = [["KES", "Kenyan Shilling", "KES · Kenya"], ["UGX", "Ugandan Shilling", "UGX · Uganda"]];
+  const abroad = ABROAD.map(([code, name, sub]) => ({ code, name, sub, row: other.data?.data.find((x) => x.currency === code) }));
   const counts: Record<Tab, number> = { wallets: 0, withdrawals: live.settlements.length, payouts: live.payouts.length };
 
   return (
@@ -129,18 +131,18 @@ export function BalancesPayouts() {
                     <td className={cx(td, "text-right tabular-nums text-p-muted")}>{money(held, "TZS")}</td>
                     <td className={cx(td, "pr-6")}><Status s="active" /></td>
                   </tr>
-                  {kes && (
-                    <tr className="border-t border-p-line">
+                  {abroad.filter((x) => x.row).map((x) => (
+                    <tr key={x.code} className="border-t border-p-line">
                       <td className={cx(td, "pl-6")}>
-                        <p className="font-medium">{tr("Kenyan Shilling")}</p>
-                        <p className="text-xs text-p-faint">{kes.count} {tr("payments collected · withdrawal not available yet")}</p>
+                        <p className="font-medium">{tr(x.name)}</p>
+                        <p className="text-xs text-p-faint">{x.row!.count} {tr("payments collected · withdrawal not available yet")}</p>
                       </td>
-                      <td className={cx(td, "text-right font-semibold tabular-nums")}>{money(kes.net, "KES")}</td>
+                      <td className={cx(td, "text-right font-semibold tabular-nums")}>{money(x.row!.net, x.code)}</td>
                       <td className={cx(td, "text-right text-p-faint")}>—</td>
                       <td className={cx(td, "pr-6 text-xs text-p-muted")}>{tr("Held")}</td>
                     </tr>
-                  )}
-                  {[...(kes ? [] : [["Kenyan Shilling", "KES · Kenya"]]), ["US Dollar", "USD · card settlements"]].map(([name, sub]) => (
+                  ))}
+                  {[...abroad.filter((x) => !x.row).map((x) => [x.name, x.sub]), ["US Dollar", "USD · card settlements"]].map(([name, sub]) => (
                     <tr key={name} className="border-t border-p-line">
                       <td className={cx(td, "pl-6")}>
                         <p className="font-medium">{tr(name)}</p>

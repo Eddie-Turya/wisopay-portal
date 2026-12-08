@@ -573,7 +573,7 @@ function CardForm({ mode }: { mode: 'live' | 'sandbox' }) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-type Method = 'ussd' | 'pesa' | 'card' | 'link' | 'kenya'
+type Method = 'ussd' | 'pesa' | 'card' | 'link' | 'kenya' | 'uganda'
 
 const METHODS: { id: Method; label: string; sublabel: string; icon: React.ReactNode; gradient: string; desc: string }[] = [
   {
@@ -616,6 +616,14 @@ const METHODS: { id: Method; label: string; sublabel: string; icon: React.ReactN
     gradient: 'from-green-600 to-emerald-700',
     desc: 'Send an M-PESA prompt to a Kenyan customer. The payment is in Kenyan shillings (KES).',
   },
+  {
+    id: 'uganda',
+    label: 'Mobile money (Uganda)',
+    sublabel: 'MTN · Airtel · UGX',
+    icon: <Smartphone size={18} />,
+    gradient: 'from-yellow-500 to-amber-600',
+    desc: 'Send a mobile money prompt to a Ugandan customer on MTN or Airtel. The payment is in Ugandan shillings (UGX).',
+  },
 ]
 
 const ACCENTS: Record<Method, AccentSet> = {
@@ -647,6 +655,13 @@ const ACCENTS: Record<Method, AccentSet> = {
     spinnerText: 'text-p-green-ink',
     gradient: 'from-green-600 to-emerald-700 hover:from-green-700 hover:to-emerald-800',
   },
+  uganda: {
+    ring: 'focus:ring-amber-500/20 focus:border-amber-500',
+    btn: 'from-yellow-500 to-amber-600',
+    pulseBg: 'bg-p-good/10',
+    spinnerText: 'text-p-green-ink',
+    gradient: 'from-yellow-500 to-amber-600 hover:from-yellow-600 hover:to-amber-700',
+  },
   link: {
     ring: 'focus:ring-blue-500/20 focus:border-blue-400',
     btn: 'from-blue-500 to-indigo-600',
@@ -659,8 +674,26 @@ const ACCENTS: Record<Method, AccentSet> = {
 
 const KENYA_BTN = 'w-full h-12 rounded-xl bg-p-accent px-5 text-sm font-semibold text-white disabled:opacity-50 transition-opacity'
 
-/* Kenya mobile money (M-PESA, KES). Polls the payment status the same way the TZS push forms do. */
-function KenyaForm({ mode }: { mode: 'live' | 'sandbox' }) {
+/** What differs between the countries that collect through the same form. */
+type MobileCountry = {
+  country: string; currency: string; max: number; locale: string; placeholder: string
+  operators: { code: string; label: string }[]
+  numberLabel: string; requestLabel: string; waitText: string; name: string
+}
+const KENYA: MobileCountry = {
+  country: 'KEN', currency: 'KES', max: 150000, locale: 'en-KE', placeholder: '0712 345 678', name: 'Kenya',
+  operators: [{ code: 'MPESA_KEN', label: 'M-PESA' }],
+  numberLabel: 'Customer M-PESA number', requestLabel: 'Send M-PESA request', waitText: 'Waiting for the customer to approve the M-PESA prompt…',
+}
+const UGANDA: MobileCountry = {
+  country: 'UGA', currency: 'UGX', max: 5000000, locale: 'en-UG', placeholder: '0772 123 456', name: 'Uganda',
+  operators: [{ code: 'MTN_MOMO_UGA', label: 'MTN MoMo' }, { code: 'AIRTEL_OAPI_UGA', label: 'Airtel Money' }],
+  numberLabel: 'Customer mobile money number', requestLabel: 'Send payment request', waitText: 'Waiting for the customer to approve the prompt on their phone…',
+}
+
+/* Mobile money in Kenya (KES) or Uganda (UGX). Polls the payment status the same way the TZS push forms do. */
+function MobileMoneyForm({ mode, cfg }: { mode: 'live' | 'sandbox'; cfg: MobileCountry }) {
+  const [operator, setOperator] = useState(cfg.operators[0].code)
   const [phone, setPhone] = useState('')
   const [amount, setAmount] = useState('')
   const [desc, setDesc] = useState('')
@@ -675,10 +708,10 @@ function KenyaForm({ mode }: { mode: 'live' | 'sandbox' }) {
   async function send() {
     const amountMinor = Math.round(Number(amount))
     if (!phone.trim() || !amountMinor) { setError('Phone and amount are required'); return }
-    if (amountMinor < 1 || amountMinor > 150000) { setError('Amount must be between KES 1 and KES 150,000'); return }
+    if (amountMinor < 1 || amountMinor > cfg.max) { setError(`Amount must be between ${cfg.currency} 1 and ${cfg.currency} ${cfg.max.toLocaleString('en-US')}`); return }
     setError(''); setState('loading'); stop()
     try {
-      const res = await api.collectKenya({ country: 'KEN', operator: 'MPESA_KEN', phone: phone.trim(), amount_minor: amountMinor, description: desc || undefined, envType: mode })
+      const res = await api.collectMobile({ country: cfg.country, operator, phone: phone.trim(), amount_minor: amountMinor, description: desc || undefined, envType: mode })
       const first = String(res.status || '').toUpperCase()
       if (first === 'FAILED') { setError('The payment could not be started. Check the number and try again.'); setState('failed'); return }
       setState('pending')
@@ -704,7 +737,7 @@ function KenyaForm({ mode }: { mode: 'live' | 'sandbox' }) {
     return (
       <div className="flex flex-col items-center text-center py-10 gap-4">
         <CheckCircle2 size={38} className="text-p-good" />
-        <p className="text-3xl font-bold text-p-fg tabular-nums">KES {done.toLocaleString('en-KE')}</p>
+        <p className="text-3xl font-bold text-p-fg tabular-nums">{cfg.currency} {done.toLocaleString(cfg.locale)}</p>
         <p className="text-sm text-p-muted">Payment received.</p>
         <button className={KENYA_BTN} onClick={() => { setPhone(''); setAmount(''); setDesc(''); setState('idle') }}>New payment</button>
       </div>
@@ -724,28 +757,36 @@ function KenyaForm({ mode }: { mode: 'live' | 'sandbox' }) {
     return (
       <div className="flex flex-col items-center text-center py-10 gap-3">
         <Loader2 size={28} className="animate-spin text-p-green-ink" />
-        <p className="text-sm text-p-fg">Waiting for the customer to approve the M-PESA prompt…</p>
+        <p className="text-sm text-p-fg">{cfg.waitText}</p>
         <p className="text-xs text-p-muted">This page updates by itself.</p>
       </div>
     )
   }
   return (
     <div className="space-y-4">
+      {cfg.operators.length > 1 && (
+        <div>
+          <label className="text-xs font-medium text-p-muted">Network</label>
+          <select className={inputCls('')} value={operator} onChange={e => setOperator(e.target.value)}>
+            {cfg.operators.map(o => <option key={o.code} value={o.code}>{o.label}</option>)}
+          </select>
+        </div>
+      )}
       <div>
-        <label className="text-xs font-medium text-p-muted">Customer M-PESA number</label>
-        <input className={inputCls('')} value={phone} onChange={e => setPhone(e.target.value)} placeholder="0712 345 678" inputMode="tel" />
+        <label className="text-xs font-medium text-p-muted">{cfg.numberLabel}</label>
+        <input className={inputCls('')} value={phone} onChange={e => setPhone(e.target.value)} placeholder={cfg.placeholder} inputMode="tel" />
       </div>
       <div>
-        <label className="text-xs font-medium text-p-muted">Amount (KES)</label>
+        <label className="text-xs font-medium text-p-muted">Amount ({cfg.currency})</label>
         <input className={inputCls('')} value={amount} onChange={e => setAmount(e.target.value)} placeholder="1000" inputMode="numeric" />
       </div>
       <div>
         <label className="text-xs font-medium text-p-muted">Description (optional)</label>
         <input className={inputCls('')} value={desc} onChange={e => setDesc(e.target.value)} />
       </div>
-      <p className="text-xs text-p-muted">Money collected in KES is kept apart from your TZS balance. Withdrawing KES is not available yet. <a className="underline" href="/portal/settings?tab=fees">See fees</a></p>
+      <p className="text-xs text-p-muted">Money collected in {cfg.currency} is kept apart from your TZS balance. Withdrawing {cfg.currency} is not available yet. <a className="underline" href="/portal/settings?tab=fees">See fees</a></p>
       {error && <p className="text-sm text-p-bad">{error}</p>}
-      <button className={KENYA_BTN} onClick={send} disabled={state === 'loading'}>{state === 'loading' ? 'Sending…' : 'Send M-PESA request'}</button>
+      <button className={KENYA_BTN} onClick={send} disabled={state === 'loading'}>{state === 'loading' ? 'Sending…' : cfg.requestLabel}</button>
     </div>
   )
 }
@@ -753,11 +794,12 @@ function KenyaForm({ mode }: { mode: 'live' | 'sandbox' }) {
 export function CollectPage() {
   const { mode } = useEnv()
   const [method, setMethod] = useState<Method>('ussd')
-  const [kenyaOn, setKenyaOn] = useState(false)
-  useEffect(() => { api.collectOptions().then(o => setKenyaOn(!!o.kenya)).catch(() => setKenyaOn(false)) }, [])
-  // Kenya has no test mode, so it is offered in live mode only
-  const methods = METHODS.filter(m => m.id !== 'kenya' || (kenyaOn && mode === 'live'))
-  useEffect(() => { if (method === 'kenya' && mode !== 'live') setMethod('ussd') }, [method, mode])
+  const [mobileOn, setMobileOn] = useState(false)
+  useEffect(() => { api.collectOptions().then(o => setMobileOn(!!(o.pawapay ?? o.kenya))).catch(() => setMobileOn(false)) }, [])
+  // Kenya and Uganda have no test mode, so they are offered in live mode only
+  const abroad = (id: Method) => id === 'kenya' || id === 'uganda'
+  const methods = METHODS.filter(m => !abroad(m.id) || (mobileOn && mode === 'live'))
+  useEffect(() => { if (abroad(method) && mode !== 'live') setMethod('ussd') }, [method, mode])
 
   const ussdHook = usePushCard(api.collectUssd,       mode)
   const pesaHook = usePushCard(api.collectSelcomPesa, mode)
@@ -840,9 +882,8 @@ export function CollectPage() {
               {method === 'link' && (
                 <LinkForm mode={mode} />
               )}
-              {method === 'kenya' && (
-                <KenyaForm mode={mode} />
-              )}
+              {method === 'kenya' && <MobileMoneyForm key="kenya" mode={mode} cfg={KENYA} />}
+              {method === 'uganda' && <MobileMoneyForm key="uganda" mode={mode} cfg={UGANDA} />}
             </div>
           </div>
 
@@ -870,8 +911,8 @@ export function CollectPage() {
               <p className="mt-4 text-sm text-p-muted leading-relaxed">
                 {method === 'card'
                   ? "Your customer enters their card details on Selcom's secure page. WisoPay never sees the card number."
-                  : method === 'kenya'
-                    ? 'The customer gets an M-PESA prompt on their phone and enters their PIN. This page updates when it is done.'
+                  : method === 'kenya' || method === 'uganda'
+                    ? 'The customer gets a mobile money prompt on their phone and enters their PIN. This page updates when it is done.'
                     : 'Share the link by WhatsApp, SMS or email. It opens on any phone or computer and expires after the time you choose.'}
               </p>
             )}
@@ -885,6 +926,7 @@ export function CollectPage() {
           {method === 'card' && 'Card details are entered on Selcom\'s secure page, never in WisoPay'}
           {method === 'link' && 'Links expire after the selected duration — generate a new one if needed'}
           {method === 'kenya' && 'Kenya only: M-PESA prompts in Kenyan shillings (KES)'}
+          {method === 'uganda' && 'Uganda only: MTN and Airtel prompts in Ugandan shillings (UGX)'}
         </p>
       </div>
     </Layout>
