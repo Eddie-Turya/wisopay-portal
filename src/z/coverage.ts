@@ -61,6 +61,8 @@ export const MARKETS: Market[] = [
   { key: "TZ-TZS", code: "TZ", name: "Tanzania", flag: "🇹🇿", currency: "TZS", dial: "+255", providers: ["mpesa_tz", "airtel", "mixx", "halopesa"], tier: "standard" },
   { key: "KE-KES", code: "KE", name: "Kenya", flag: "🇰🇪", currency: "KES", dial: "+254", providers: ["mpesa_ke"], tier: "standard" },
   { key: "UG-UGX", code: "UG", name: "Uganda", flag: "🇺🇬", currency: "UGX", dial: "+256", providers: ["mtn", "airtel"], tier: "standard" },
+  { key: "CD-CDF", code: "CD", name: "DR Congo", flag: "🇨🇩", currency: "CDF", dial: "+243", providers: ["airtel", "orange", "vodacom"], tier: "standard" },
+  { key: "CD-USD", code: "CD", name: "DR Congo", flag: "🇨🇩", currency: "USD", dial: "+243", providers: ["airtel", "orange", "vodacom"], tier: "standard" },
 ];
 
 export const CURRENCY_NAMES: Record<string, string> = {

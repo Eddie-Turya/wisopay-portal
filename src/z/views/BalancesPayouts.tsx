@@ -51,7 +51,7 @@ export function BalancesPayouts() {
   // Money taken in other currencies: shown on its own, never added to the TZS balance.
   const other = useApi<{ data: { currency: string; net: number; count: number }[] }>("/dashboard/other-balances", "live");
   // Currencies collected through the mobile money partner: a row each, with the balance once there is one.
-  const ABROAD: [string, string, string][] = [["KES", "Kenyan Shilling", "KES · Kenya"], ["UGX", "Ugandan Shilling", "UGX · Uganda"]];
+  const ABROAD: [string, string, string][] = [["KES", "Kenyan Shilling", "KES · Kenya"], ["UGX", "Ugandan Shilling", "UGX · Uganda"], ["CDF", "Congolese Franc", "CDF · DR Congo"], ["USD", "US Dollar", "USD · card settlements, DR Congo"]];
   const abroad = ABROAD.map(([code, name, sub]) => ({ code, name, sub, row: other.data?.data.find((x) => x.currency === code) }));
   const counts: Record<Tab, number> = { wallets: 0, withdrawals: live.settlements.length, payouts: live.payouts.length };
 
@@ -142,7 +142,7 @@ export function BalancesPayouts() {
                       <td className={cx(td, "pr-6 text-xs text-p-muted")}>{tr("Held")}</td>
                     </tr>
                   ))}
-                  {[...abroad.filter((x) => !x.row).map((x) => [x.name, x.sub]), ["US Dollar", "USD · card settlements"]].map(([name, sub]) => (
+                  {abroad.filter((x) => !x.row).map((x) => [x.name, x.sub]).map(([name, sub]) => (
                     <tr key={name} className="border-t border-p-line">
                       <td className={cx(td, "pl-6")}>
                         <p className="font-medium">{tr(name)}</p>

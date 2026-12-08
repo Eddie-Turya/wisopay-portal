@@ -148,7 +148,7 @@ export const api = {
     req<any>('POST', '/collect/ussd', body),
   collectSelcomPesa: (body: { phone: string; amount_minor: number; currency?: string; description?: string; envType?: 'live' | 'sandbox' }) =>
     req<any>('POST', '/collect/selcom-pesa', body),
-  collectMobile: (body: { country: string; operator: string; phone: string; amount_minor: number; description?: string; envType?: 'live' | 'sandbox' }) =>
+  collectMobile: (body: { country: string; currency?: string; operator: string; phone: string; amount_minor: number; description?: string; envType?: 'live' | 'sandbox' }) =>
     req<any>('POST', '/collect/mobile', body),
   collectStatus: (paymentId: string) => req<any>('GET', `/collect/status/${paymentId}`),
   supportChat: (body: { conversation_id?: string | null; message: string }) => req<any>('POST', '/support/chat', body),

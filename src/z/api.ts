@@ -99,8 +99,13 @@ function networkOf(phone?: string | null): string {
 }
 
 /* Country a payment belongs to, from its currency. USD has no single country, so it keeps the old default. */
-const CURRENCY_COUNTRY: Record<string, string> = { TZS: 'TZ', KES: 'KE', UGX: 'UG', RWF: 'RW', ZMW: 'ZM' }
-const countryOf = (currency?: string) => CURRENCY_COUNTRY[String(currency || 'TZS').toUpperCase()] ?? 'TZ'
+const CURRENCY_COUNTRY: Record<string, string> = { TZS: 'TZ', KES: 'KE', UGX: 'UG', CDF: 'CD', RWF: 'RW', ZMW: 'ZM' }
+// USD belongs to DR Congo only when the customer's number is Congolese (+243).
+const countryOf = (currency?: string, phone?: string) => {
+  const cur = String(currency || 'TZS').toUpperCase()
+  if (cur === 'USD' && String(phone ?? '').replace(/\D/g, '').startsWith('243')) return 'CD'
+  return CURRENCY_COUNTRY[cur] ?? 'TZ'
+}
 
 function toTx(p: any, env: 'sandbox' | 'live') {
   const phone = tzPhoneDigits(p.payerPhone ?? p.payer_phone)
@@ -113,7 +118,7 @@ function toTx(p: any, env: 'sandbox' | 'live') {
     fee: String(p.fee_minor ?? 0),
     currency: p.currency || 'TZS',
     network: p.paymentMethod === 'card' ? 'Card' : networkOf(phone) || undefined,
-    country: countryOf(p.currency),
+    country: countryOf(p.currency, phone),
     phoneNumber: phone,
     merchantReference: p.reference ?? null,
     metadata: (p.payerName ? { customerName: p.payerName } : {}) as Record<string, string>,

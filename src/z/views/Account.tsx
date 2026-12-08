@@ -390,6 +390,9 @@ type FeeTable = {
   upcomingUgx?: { currency: string; ratePercent: number; effectiveAt: string } | null;
   ugxOperatorPercents?: { operator: string; percent: number }[];
   exampleUgx?: { currency: string; amount: number; operator: string; ourFee: number; operatorFee: number; totalFee: number; merchantReceives: number };
+  upcomingAll?: { currency: string; ratePercent: number; effectiveAt: string }[];
+  cdOperatorPercents?: { operator: string; percent: number }[];
+  exampleCdf?: { currency: string; amount: number; operator: string; ourFee: number; operatorFee: number; totalFee: number; merchantReceives: number };
 };
 function FeesPanel() {
   const fees = useApi<FeeTable>("/dashboard/fees");
@@ -418,7 +421,7 @@ function FeesPanel() {
               ))}
             </tbody>
           </table>
-          {[f.upcoming, f.upcomingUgx].filter((u): u is NonNullable<typeof u> => !!u).map((u) => (
+          {(f.upcomingAll ?? [f.upcoming, f.upcomingUgx].filter((u): u is NonNullable<typeof u> => !!u)).map((u) => (
             <div key={u.currency} className="rounded-xl border border-p-warn/30 bg-p-warn/10 p-4 text-sm">
               <p className="font-medium text-p-fg">{tr("Coming up")}: {u.currency} {tr("rate")} {u.ratePercent}% {tr("from")} {new Date(u.effectiveAt).toLocaleDateString()}</p>
               <p className="text-xs text-p-muted">{tr("Payments made before that date keep the current rate.")}</p>
@@ -455,6 +458,28 @@ function FeesPanel() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {f.cdOperatorPercents && (
+            <div>
+              <p className="text-sm font-medium text-p-fg">{tr("DR Congo operator fee (at cost), CDF and USD")}</p>
+              <table className="mt-2 w-full text-xs">
+                <tbody>
+                  {f.cdOperatorPercents.map((o) => (
+                    <tr key={o.operator} className="border-t border-p-line">
+                      <td className="py-1.5 text-p-muted">{o.operator}</td>
+                      <td className="py-1.5 text-right tabular-nums">{o.percent}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {f.exampleCdf && (
+            <div className="rounded-xl bg-p-soft p-4 text-sm">
+              <p className="font-medium text-p-fg">{tr("Example: CDF")} {fmt(f.exampleCdf.amount)} {tr("collected")} ({f.exampleCdf.operator})</p>
+              <p className="text-p-muted">{tr("Our rate")}: {fmt(f.exampleCdf.ourFee)} · {tr("Operator fee")}: {fmt(f.exampleCdf.operatorFee)} · {tr("Total fee")}: {fmt(f.exampleCdf.totalFee)}</p>
+              <p className="mt-1 font-semibold text-p-fg">{tr("You receive")}: CDF {fmt(f.exampleCdf.merchantReceives)}</p>
             </div>
           )}
           {f.exampleUgx && (

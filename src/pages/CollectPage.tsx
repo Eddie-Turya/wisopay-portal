@@ -573,7 +573,7 @@ function CardForm({ mode }: { mode: 'live' | 'sandbox' }) {
 
 // ── Page ─────────────────────────────────────────────────────────────────────
 
-type Method = 'ussd' | 'pesa' | 'card' | 'link' | 'kenya' | 'uganda'
+type Method = 'ussd' | 'pesa' | 'card' | 'link' | 'kenya' | 'uganda' | 'drc'
 
 const METHODS: { id: Method; label: string; sublabel: string; icon: React.ReactNode; gradient: string; desc: string }[] = [
   {
@@ -624,6 +624,14 @@ const METHODS: { id: Method; label: string; sublabel: string; icon: React.ReactN
     gradient: 'from-yellow-500 to-amber-600',
     desc: 'Send a mobile money prompt to a Ugandan customer on MTN or Airtel. The payment is in Ugandan shillings (UGX).',
   },
+  {
+    id: 'drc',
+    label: 'Mobile money (DR Congo)',
+    sublabel: 'Airtel · Orange · M-Pesa',
+    icon: <Smartphone size={18} />,
+    gradient: 'from-sky-500 to-blue-600',
+    desc: 'Send a mobile money prompt to a customer in DR Congo on Airtel, Orange or Vodacom M-Pesa. Choose Congolese francs (CDF) or US dollars (USD).',
+  },
 ]
 
 const ACCENTS: Record<Method, AccentSet> = {
@@ -662,6 +670,13 @@ const ACCENTS: Record<Method, AccentSet> = {
     spinnerText: 'text-p-green-ink',
     gradient: 'from-yellow-500 to-amber-600 hover:from-yellow-600 hover:to-amber-700',
   },
+  drc: {
+    ring: 'focus:ring-sky-500/20 focus:border-sky-500',
+    btn: 'from-sky-500 to-blue-600',
+    pulseBg: 'bg-p-good/10',
+    spinnerText: 'text-p-green-ink',
+    gradient: 'from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700',
+  },
   link: {
     ring: 'focus:ring-blue-500/20 focus:border-blue-400',
     btn: 'from-blue-500 to-indigo-600',
@@ -675,25 +690,35 @@ const ACCENTS: Record<Method, AccentSet> = {
 const KENYA_BTN = 'w-full h-12 rounded-xl bg-p-accent px-5 text-sm font-semibold text-white disabled:opacity-50 transition-opacity'
 
 /** What differs between the countries that collect through the same form. */
+type MobileCurrency = { code: string; digits: number; max: number } // digits: 0 for whole units, 2 for cents; max in whole units
 type MobileCountry = {
-  country: string; currency: string; max: number; locale: string; placeholder: string
+  country: string; currencies: MobileCurrency[]; locale: string; placeholder: string
   operators: { code: string; label: string }[]
   numberLabel: string; requestLabel: string; waitText: string; name: string
 }
 const KENYA: MobileCountry = {
-  country: 'KEN', currency: 'KES', max: 150000, locale: 'en-KE', placeholder: '0712 345 678', name: 'Kenya',
+  country: 'KEN', currencies: [{ code: 'KES', digits: 0, max: 150000 }], locale: 'en-KE', placeholder: '0712 345 678', name: 'Kenya',
   operators: [{ code: 'MPESA_KEN', label: 'M-PESA' }],
   numberLabel: 'Customer M-PESA number', requestLabel: 'Send M-PESA request', waitText: 'Waiting for the customer to approve the M-PESA prompt…',
 }
 const UGANDA: MobileCountry = {
-  country: 'UGA', currency: 'UGX', max: 5000000, locale: 'en-UG', placeholder: '0772 123 456', name: 'Uganda',
+  country: 'UGA', currencies: [{ code: 'UGX', digits: 0, max: 5000000 }], locale: 'en-UG', placeholder: '0772 123 456', name: 'Uganda',
   operators: [{ code: 'MTN_MOMO_UGA', label: 'MTN MoMo' }, { code: 'AIRTEL_OAPI_UGA', label: 'Airtel Money' }],
   numberLabel: 'Customer mobile money number', requestLabel: 'Send payment request', waitText: 'Waiting for the customer to approve the prompt on their phone…',
 }
+// Smallest limit across the three networks in each currency; the server checks each network's own limit.
+const CONGO: MobileCountry = {
+  country: 'COD', currencies: [{ code: 'CDF', digits: 0, max: 1000000 }, { code: 'USD', digits: 2, max: 2500 }], locale: 'en-US', placeholder: '0812 345 678', name: 'DR Congo',
+  operators: [{ code: 'AIRTEL_COD', label: 'Airtel Money' }, { code: 'ORANGE_COD', label: 'Orange Money' }, { code: 'VODACOM_MPESA_COD', label: 'Vodacom M-Pesa' }],
+  numberLabel: 'Customer mobile money number', requestLabel: 'Send payment request', waitText: 'Waiting for the customer to approve the prompt on their phone…',
+}
 
-/* Mobile money in Kenya (KES) or Uganda (UGX). Polls the payment status the same way the TZS push forms do. */
+/* Mobile money in Kenya (KES), Uganda (UGX) or DR Congo (CDF, USD). Polls the payment status the same way the TZS push forms do. */
 function MobileMoneyForm({ mode, cfg }: { mode: 'live' | 'sandbox'; cfg: MobileCountry }) {
   const [operator, setOperator] = useState(cfg.operators[0].code)
+  const [currency, setCurrency] = useState(cfg.currencies[0].code)
+  const cur = cfg.currencies.find(c => c.code === currency)!
+  const scale = 10 ** cur.digits
   const [phone, setPhone] = useState('')
   const [amount, setAmount] = useState('')
   const [desc, setDesc] = useState('')
@@ -706,12 +731,12 @@ function MobileMoneyForm({ mode, cfg }: { mode: 'live' | 'sandbox'; cfg: MobileC
   const stop = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null } }
 
   async function send() {
-    const amountMinor = Math.round(Number(amount))
+    const amountMinor = Math.round(Number(amount) * scale)
     if (!phone.trim() || !amountMinor) { setError('Phone and amount are required'); return }
-    if (amountMinor < 1 || amountMinor > cfg.max) { setError(`Amount must be between ${cfg.currency} 1 and ${cfg.currency} ${cfg.max.toLocaleString('en-US')}`); return }
+    if (amountMinor < 1 || amountMinor / scale > cur.max) { setError(`Amount must be at most ${cur.code} ${cur.max.toLocaleString('en-US')}`); return }
     setError(''); setState('loading'); stop()
     try {
-      const res = await api.collectMobile({ country: cfg.country, operator, phone: phone.trim(), amount_minor: amountMinor, description: desc || undefined, envType: mode })
+      const res = await api.collectMobile({ country: cfg.country, currency, operator, phone: phone.trim(), amount_minor: amountMinor, description: desc || undefined, envType: mode })
       const first = String(res.status || '').toUpperCase()
       if (first === 'FAILED') { setError('The payment could not be started. Check the number and try again.'); setState('failed'); return }
       setState('pending')
@@ -737,7 +762,7 @@ function MobileMoneyForm({ mode, cfg }: { mode: 'live' | 'sandbox'; cfg: MobileC
     return (
       <div className="flex flex-col items-center text-center py-10 gap-4">
         <CheckCircle2 size={38} className="text-p-good" />
-        <p className="text-3xl font-bold text-p-fg tabular-nums">{cfg.currency} {done.toLocaleString(cfg.locale)}</p>
+        <p className="text-3xl font-bold text-p-fg tabular-nums">{cur.code} {(done / scale).toLocaleString(cfg.locale, { minimumFractionDigits: cur.digits, maximumFractionDigits: cur.digits })}</p>
         <p className="text-sm text-p-muted">Payment received.</p>
         <button className={KENYA_BTN} onClick={() => { setPhone(''); setAmount(''); setDesc(''); setState('idle') }}>New payment</button>
       </div>
@@ -776,15 +801,23 @@ function MobileMoneyForm({ mode, cfg }: { mode: 'live' | 'sandbox'; cfg: MobileC
         <label className="text-xs font-medium text-p-muted">{cfg.numberLabel}</label>
         <input className={inputCls('')} value={phone} onChange={e => setPhone(e.target.value)} placeholder={cfg.placeholder} inputMode="tel" />
       </div>
+      {cfg.currencies.length > 1 && (
+        <div>
+          <label className="text-xs font-medium text-p-muted">Currency</label>
+          <select className={inputCls('')} value={currency} onChange={e => { setCurrency(e.target.value); setAmount('') }}>
+            {cfg.currencies.map(c => <option key={c.code} value={c.code}>{c.code}</option>)}
+          </select>
+        </div>
+      )}
       <div>
-        <label className="text-xs font-medium text-p-muted">Amount ({cfg.currency})</label>
-        <input className={inputCls('')} value={amount} onChange={e => setAmount(e.target.value)} placeholder="1000" inputMode="numeric" />
+        <label className="text-xs font-medium text-p-muted">Amount ({cur.code})</label>
+        <input className={inputCls('')} value={amount} onChange={e => setAmount(e.target.value)} placeholder="1000" inputMode="decimal" />
       </div>
       <div>
         <label className="text-xs font-medium text-p-muted">Description (optional)</label>
         <input className={inputCls('')} value={desc} onChange={e => setDesc(e.target.value)} />
       </div>
-      <p className="text-xs text-p-muted">Money collected in {cfg.currency} is kept apart from your TZS balance. Withdrawing {cfg.currency} is not available yet. <a className="underline" href="/portal/settings?tab=fees">See fees</a></p>
+      <p className="text-xs text-p-muted">Money collected in {cur.code} is kept apart from your TZS balance. Withdrawing {cur.code} is not available yet. <a className="underline" href="/portal/settings?tab=fees">See fees</a></p>
       {error && <p className="text-sm text-p-bad">{error}</p>}
       <button className={KENYA_BTN} onClick={send} disabled={state === 'loading'}>{state === 'loading' ? 'Sending…' : cfg.requestLabel}</button>
     </div>
@@ -798,8 +831,8 @@ export function CollectPage() {
   const [approved, setApproved] = useState<string[]>([])
   useEffect(() => { api.collectOptions().then(o => setApproved(o.countries ?? (o.kenya ? ['KEN'] : []))).catch(() => setApproved([])) }, [])
   // Kenya and Uganda have no test mode, so they are offered in live mode only
-  const abroad = (id: Method) => id === 'kenya' || id === 'uganda'
-  const iso3: Partial<Record<Method, string>> = { kenya: 'KEN', uganda: 'UGA' }
+  const abroad = (id: Method) => id === 'kenya' || id === 'uganda' || id === 'drc'
+  const iso3: Partial<Record<Method, string>> = { kenya: 'KEN', uganda: 'UGA', drc: 'COD' }
   const methods = METHODS.filter(m => !abroad(m.id) || (mode === 'live' && approved.includes(iso3[m.id]!)))
   useEffect(() => { if (abroad(method) && (mode !== 'live' || !approved.includes(iso3[method]!))) setMethod('ussd') }, [method, mode, approved])
 
@@ -886,6 +919,7 @@ export function CollectPage() {
               )}
               {method === 'kenya' && <MobileMoneyForm key="kenya" mode={mode} cfg={KENYA} />}
               {method === 'uganda' && <MobileMoneyForm key="uganda" mode={mode} cfg={UGANDA} />}
+              {method === 'drc' && <MobileMoneyForm key="drc" mode={mode} cfg={CONGO} />}
             </div>
           </div>
 
@@ -913,7 +947,7 @@ export function CollectPage() {
               <p className="mt-4 text-sm text-p-muted leading-relaxed">
                 {method === 'card'
                   ? "Your customer enters their card details on Selcom's secure page. WisoPay never sees the card number."
-                  : method === 'kenya' || method === 'uganda'
+                  : method === 'kenya' || method === 'uganda' || method === 'drc'
                     ? 'The customer gets a mobile money prompt on their phone and enters their PIN. This page updates when it is done.'
                     : 'Share the link by WhatsApp, SMS or email. It opens on any phone or computer and expires after the time you choose.'}
               </p>
@@ -929,6 +963,7 @@ export function CollectPage() {
           {method === 'link' && 'Links expire after the selected duration — generate a new one if needed'}
           {method === 'kenya' && 'Kenya only: M-PESA prompts in Kenyan shillings (KES)'}
           {method === 'uganda' && 'Uganda only: MTN and Airtel prompts in Ugandan shillings (UGX)'}
+          {method === 'drc' && 'DR Congo only: Airtel, Orange and Vodacom M-Pesa prompts in Congolese francs (CDF) or US dollars (USD)'}
         </p>
       </div>
     </Layout>
