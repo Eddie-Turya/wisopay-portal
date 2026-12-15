@@ -358,24 +358,30 @@ export async function api<T = unknown>(path: string, o: Opts = {}): Promise<T> {
       return R({ data: null })
 
     case 'api-keys': {
+      // Each key is listed on its own; revoking one leaves the others working
       if (!id && method === 'GET') {
-        const r = await wiso('GET', '/api-keys')
+        const r = await wiso('GET', '/keys')
         return R({
-          data: (r.data ?? []).map((k: any) => {
-            const live = k.name === 'production' || String(k.api_key_prefix ?? '').startsWith('dpay_live')
-            return { id: k.id, name: live ? 'Live key' : 'Sandbox key', keyId: k.api_key_prefix ?? '', environment: live ? 'live' : 'sandbox', last4: '', scopes: [], revokedAt: k.enabled === false ? k.updated_at : null, lastUsedAt: null, createdAt: k.created_at }
-          }),
+          data: (r.data ?? []).map((k: any) => ({
+            id: k.id, name: k.label || (k.environment === 'live' ? 'Live key' : 'Sandbox key'), keyId: k.keyPrefix ?? '',
+            environment: k.environment === 'live' ? 'live' : 'sandbox', last4: '', scopes: [],
+            revokedAt: k.revokedAt ?? null, lastUsedAt: k.lastUsedAt ?? null, createdAt: k.createdAt,
+          })),
         })
       }
       if (!id) {
-        const r = await wiso('POST', '/api-keys', { name: b.environment === 'live' ? 'live' : 'sandbox' })
+        const r = await wiso('POST', '/keys', { environment: b.environment === 'live' ? 'live' : 'sandbox', label: b.name })
         return R({ secret: r.apiKey })
       }
       if (sub === 'rotate') {
-        const r = await wiso('POST', `/api-keys/${id}/rotate`)
+        const r = await wiso('POST', `/keys/${id}/rotate`)
         return R({ secret: r.apiKey })
       }
-      throw soon('Revoking a key')
+      if (method === 'DELETE') {
+        await wiso('DELETE', `/keys/${id}`)
+        return R(undefined)
+      }
+      throw soon('This action')
     }
 
     case 'webhooks': {
