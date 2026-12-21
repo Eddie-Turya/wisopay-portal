@@ -272,7 +272,7 @@ payment = res.json()
   },
   cardResponse: {
     json: `{
-  "id": "TXN-T4K3AB-2C8E",
+  "id": "TXN-T4K3AB2C8EWR6P",
   "object": "payment",
   "status": "PROCESSING",
   "paymentMethod": "card",
@@ -285,7 +285,7 @@ payment = res.json()
   },
   cardReturn: {
     text: `# After paying, the customer lands on your redirect_url with:
-https://your-shop.example/orders/1043?payment_id=TXN-T4K3AB-2C8E&status=COMPLETED
+https://your-shop.example/orders/1043?payment_id=TXN-T4K3AB2C8EWR6P&status=COMPLETED
 
 # status is COMPLETED, FAILED, CANCELLED or TIMEOUT.
 # Always confirm with GET /v1/payments/{id} before fulfilling.`,
@@ -338,7 +338,7 @@ const payout = await res.json();`,
   },
   payoutObject: {
     json: `{
-  "id": "po_3f9a1c7e2b8d4e6f9a1c7e",
+  "id": "po_3F9A7C2B",
   "object": "payout",
   "status": "PROCESSING",
   "amount_minor": 150000,
@@ -359,7 +359,7 @@ const payout = await res.json();`,
     curl: `curl "${BASE}/v1/payouts?status=FAILED&limit=50" \\
   -H "Authorization: Bearer dpay_test_YOUR_KEY"
 
-curl ${BASE}/v1/payouts/po_3f9a1c7e2b8d4e6f9a1c7e \\
+curl ${BASE}/v1/payouts/po_3F9A7C2B \\
   -H "Authorization: Bearer dpay_test_YOUR_KEY"`,
   },
   payoutBanks: {
@@ -377,13 +377,13 @@ curl ${BASE}/v1/payouts/fee   -H "Authorization: Bearer dpay_live_YOUR_KEY"`,
   payoutWebhook: {
     json: `{
   "event": "payout.completed",          // or payout.failed, payout.reversed
-  "data": { "id": "po_3f9a…", "object": "payout", "status": "COMPLETED", ... },
+  "data": { "id": "po_3F9A7C2B", "object": "payout", "status": "COMPLETED", ... },
   "timestamp": "2026-11-25T09:30:41.120Z"
 }`,
   },
   payment: {
     json: `{
-  "id": "TXN-T4K2QX-9B7D",
+  "id": "TXN-T4K2QX9B7DHM3N",
   "object": "payment",
   "status": "PROCESSING",
   "paymentMethod": "mobile_money",
@@ -400,14 +400,14 @@ curl ${BASE}/v1/payouts/fee   -H "Authorization: Bearer dpay_live_YOUR_KEY"`,
 }`,
   },
   retrieve: {
-    curl: `curl ${BASE}/v1/payments/TXN-T4K2QX-9B7D \\
+    curl: `curl ${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N \\
   -H "Authorization: Bearer dpay_test_YOUR_KEY"`,
-    node: `const res = await fetch("${BASE}/v1/payments/TXN-T4K2QX-9B7D", {
+    node: `const res = await fetch("${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N", {
   headers: { Authorization: \`Bearer \${process.env.WISOPAY_KEY}\` },
 });
 const payment = await res.json();`,
     python: `res = requests.get(
-    "${BASE}/v1/payments/TXN-T4K2QX-9B7D",
+    "${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N",
     headers={"Authorization": f"Bearer {os.environ['WISOPAY_KEY']}"},
 )
 payment = res.json()`,
@@ -441,19 +441,19 @@ while True:
   listResponse: {
     json: `{
   "object": "list",
-  "data": [ { "id": "TXN-T4K2QX-9B7D", "object": "payment", "status": "COMPLETED", ... } ],
+  "data": [ { "id": "TXN-T4K2QX9B7DHM3N", "object": "payment", "status": "COMPLETED", ... } ],
   "has_more": true,
   "next_cursor": 50
 }`,
   },
   refund: {
-    curl: `curl ${BASE}/v1/payments/TXN-T4K2QX-9B7D/refunds \\
+    curl: `curl ${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N/refunds \\
   -X POST \\
   -H "Authorization: Bearer dpay_test_YOUR_KEY" \\
   -H "Content-Type: application/json" \\
   -H "Idempotency-Key: refund-order-1042-1" \\
   -d '{ "amount_minor": 10000, "reason": "One item out of stock" }'`,
-    node: `const res = await fetch("${BASE}/v1/payments/TXN-T4K2QX-9B7D/refunds", {
+    node: `const res = await fetch("${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N/refunds", {
   method: "POST",
   headers: {
     Authorization: \`Bearer \${process.env.WISOPAY_KEY}\`,
@@ -464,7 +464,7 @@ while True:
 });
 const refund = await res.json();`,
     python: `res = requests.post(
-    "${BASE}/v1/payments/TXN-T4K2QX-9B7D/refunds",
+    "${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N/refunds",
     headers={
         "Authorization": f"Bearer {os.environ['WISOPAY_KEY']}",
         "Idempotency-Key": "refund-order-1042-1",
@@ -475,9 +475,9 @@ refund = res.json()`,
   },
   refundObject: {
     json: `{
-  "id": "ref_5f1c0a9e2b7d4c8e91a3",
+  "id": "ref_5F7C4A9E",
   "object": "refund",
-  "payment_id": "TXN-T4K2QX-9B7D",
+  "payment_id": "TXN-T4K2QX9B7DHM3N",
   "amount_minor": 10000,
   "currency": "TZS",
   "reason": "One item out of stock",
@@ -488,14 +488,14 @@ refund = res.json()`,
 }`,
   },
   refundList: {
-    curl: `curl ${BASE}/v1/payments/TXN-T4K2QX-9B7D/refunds \\
+    curl: `curl ${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N/refunds \\
   -H "Authorization: Bearer dpay_test_YOUR_KEY"`,
-    node: `const res = await fetch("${BASE}/v1/payments/TXN-T4K2QX-9B7D/refunds", {
+    node: `const res = await fetch("${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N/refunds", {
   headers: { Authorization: \`Bearer \${process.env.WISOPAY_KEY}\` },
 });
 const { data: refunds } = await res.json();`,
     python: `refunds = requests.get(
-    "${BASE}/v1/payments/TXN-T4K2QX-9B7D/refunds",
+    "${BASE}/v1/payments/TXN-T4K2QX9B7DHM3N/refunds",
     headers={"Authorization": f"Bearer {os.environ['WISOPAY_KEY']}"},
 ).json()["data"]`,
   },
@@ -519,7 +519,7 @@ X-Wisopay-Timestamp: 2026-11-25T08:14:31.552Z
 {
   "event": "payment.completed",
   "data": {
-    "id": "TXN-T4K2QX-9B7D",
+    "id": "TXN-T4K2QX9B7DHM3N",
     "status": "COMPLETED",
     "amount_minor": "25000",
     "currency": "TZS",
@@ -811,7 +811,7 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
           <Fields
             title="Attributes"
             fields={[
-              { name: 'id', type: 'string', desc: <>Unique ID, e.g. <C>TXN-T4K2QX-9B7D</C>.</> },
+              { name: 'id', type: 'string', desc: <>Unique ID, e.g. <C>TXN-T4K2QX9B7DHM3N</C>.</> },
               { name: 'object', type: 'string', desc: <>Always <C>payment</C>.</> },
               { name: 'status', type: 'string', desc: <><C>CREATED</C>, <C>PROCESSING</C>, <C>COMPLETED</C>, <C>FAILED</C>, <C>TIMEOUT</C>, <C>CANCELLED</C> or <C>REFUNDED</C>. Only <C>COMPLETED</C> means you’ve been paid.</> },
               { name: 'paymentMethod', type: 'string', desc: <><C>mobile_money</C> or <C>card</C>.</> },
@@ -841,7 +841,7 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
             fields={[
               { name: 'amount_minor', type: 'integer', required: true, desc: <>Amount in shillings. Minimum <C>200</C> for TZS.</> },
               { name: 'currency', type: 'string', required: true, desc: <><C>TZS</C> is the only currency for now. Other currencies return <C>400 validation_error</C>.</> },
-              { name: 'merchant_reference', type: 'string', required: true, desc: 'Your order or invoice reference. It comes back on the payment and in the webhook.' },
+              { name: 'merchant_reference', type: 'string', required: true, desc: 'Your order or invoice reference. It comes back on the payment and in the webhook. P followed by 8 letters and digits (for example P7KQ4M2XA) is kept for WisoPay\'s own references.' },
               { name: 'phone_number', type: 'string', required: true, desc: <>The customer’s mobile number: <C>0712345678</C>, <C>712345678</C> or <C>255712345678</C>.</> },
               { name: 'payment_method', type: 'string', desc: <><C>mobile_money</C> (default: a payment prompt on the phone) or <C>card</C> (see <a href="#card-payments" onClick={(e) => { e.preventDefault(); go('card-payments') }}>Card payments</a>).</> },
               { name: 'payer.name', type: 'string', desc: <>Shown in your portal and on receipts. Required for <C>card</C>.</> },
@@ -893,7 +893,7 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
           <Fields
             title="Attributes"
             fields={[
-              { name: 'id', type: 'string', desc: <>Unique ID, e.g. <C>ref_5f1c…</C>.</> },
+              { name: 'id', type: 'string', desc: <>Unique ID, e.g. <C>ref_5F7C4A9E</C>.</> },
               { name: 'payment_id', type: 'string', desc: 'The payment refunded.' },
               { name: 'amount_minor', type: 'integer', desc: 'Amount refunded.' },
               { name: 'status', type: 'string', desc: <><C>PENDING</C> until the money has been sent back to the customer, then <C>COMPLETED</C>.</> },
@@ -939,7 +939,7 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
           <Fields
             title="Attributes"
             fields={[
-              { name: 'id', type: 'string', desc: <>Unique ID, e.g. <C>po_3f9a…</C>.</> },
+              { name: 'id', type: 'string', desc: <>Unique ID, e.g. <C>po_3F9A7C2B</C>.</> },
               { name: 'status', type: 'string', desc: <><C>PENDING</C> (queued), <C>PROCESSING</C> (with the network or bank), <C>COMPLETED</C>, <C>FAILED</C> or <C>REVERSED</C> (returned after completing).</> },
               { name: 'amount_minor', type: 'integer', desc: 'What the recipient gets.' },
               { name: 'fee_minor', type: 'integer', desc: 'WisoPay’s fee, also taken from your balance.' },
