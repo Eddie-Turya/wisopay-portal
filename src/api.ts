@@ -33,7 +33,7 @@ export const api = {
   isLoggedIn: () => !!getToken(),
   logout: clearToken,
 
-  register: (fields: { business_name: string; email: string; password: string; name?: string; phone_number: string; nida_number: string; tin_document: File }) => {
+  register: (fields: { business_name: string; email: string; password: string; name?: string; phone_number: string; nida_number: string; tin_document: File; business_licence: File }) => {
     const form = new FormData()
     form.append('business_name', fields.business_name)
     form.append('email', fields.email)
@@ -42,6 +42,7 @@ export const api = {
     form.append('nida_number', fields.nida_number)
     if (fields.name) form.append('name', fields.name)
     form.append('tin_document', fields.tin_document)
+    form.append('business_licence', fields.business_licence)
     try { const wv = sessionStorage.getItem('wp_wv'); if (wv) form.append('visitor_id', wv) } catch { /* storage unavailable */ }
     const token = localStorage.getItem('portalToken')
     return fetch(`${BASE}/auth/register`, {

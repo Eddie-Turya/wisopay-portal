@@ -1,12 +1,39 @@
-import { useState, useRef, type FormEvent, type ChangeEvent } from 'react'
+import { useState, useRef, type FormEvent } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { Eye, EyeOff, Upload, FileCheck, X } from 'lucide-react'
 import { api } from '../api'
 import { AuthLayout, AuthError, authInput, authLabel, authPrimary } from '../components/AuthLayout'
 
+/** A required document upload (photo or PDF, up to 10 MB), with a remove button once chosen. */
+function DocumentUpload({ id, label, file, onChange }: { id: string; label: string; file: File | null; onChange: (f: File | null) => void }) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <div>
+      <span className={authLabel}>{label}</span>
+      <input ref={ref} id={id} type="file" accept="image/*,application/pdf" onChange={e => { const f = e.target.files?.[0]; if (f) onChange(f) }} className="hidden" />
+      {file ? (
+        <div className="flex h-12 items-center gap-2.5 rounded-xl border border-[#0eb981] bg-[#f1fbf6] px-3.5">
+          <FileCheck size={17} className="flex-shrink-0 text-[#067a55]" />
+          <span className="min-w-0 flex-1 truncate text-sm text-[#1a1a1c]">{file.name}</span>
+          <button type="button" aria-label={`Remove ${label.toLowerCase()}`} onClick={() => { onChange(null); if (ref.current) ref.current.value = '' }}
+            className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-lg text-[#5c6166] transition-colors hover:bg-white hover:text-[#1a1a1c]">
+            <X size={15} />
+          </button>
+        </div>
+      ) : (
+        <label htmlFor={id}
+          className="flex h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-dashed border-[#cfd3da] bg-[#f9fafb] px-3.5 text-sm text-[#5c6166] transition-colors hover:border-[#0eb981] hover:bg-[#f1fbf6] hover:text-[#1a1a1c]">
+          <Upload size={16} className="flex-shrink-0" />
+          Upload JPG, PNG or PDF
+        </label>
+      )}
+      <p className="mt-1.5 text-[12.5px] text-[#8a8f96]">Max 10 MB</p>
+    </div>
+  )
+}
+
 export function SignupPage() {
   const navigate = useNavigate()
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const [businessName, setBusinessName] = useState('')
   const [name, setName] = useState('')
@@ -14,6 +41,7 @@ export function SignupPage() {
   const [phone, setPhone] = useState('')
   const [nida, setNida] = useState('')
   const [tinFile, setTinFile] = useState<File | null>(null)
+  const [licenceFile, setLicenceFile] = useState<File | null>(null)
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPw, setShowPw] = useState(false)
@@ -25,17 +53,13 @@ export function SignupPage() {
   const pwColors = ['', 'bg-red-500', 'bg-amber-400', 'bg-[#0eb981]']
   const mismatch = confirmPassword.length > 0 && confirmPassword !== password
 
-  const handleFile = (e: ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]
-    if (f) setTinFile(f)
-  }
-
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     if (password !== confirmPassword) { setError('Passwords do not match'); return }
     if (password.length < 8) { setError('Password must be at least 8 characters'); return }
     if (!tinFile) { setError('Please upload your TIN document'); return }
+    if (!licenceFile) { setError('Please upload your business licence'); return }
     setLoading(true)
     try {
       await api.register({
@@ -46,6 +70,7 @@ export function SignupPage() {
         phone_number: phone.trim(),
         nida_number: nida.trim(),
         tin_document: tinFile,
+        business_licence: licenceFile,
       })
       navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`)
     } catch (err: any) {
@@ -103,27 +128,8 @@ export function SignupPage() {
                 required placeholder="19XXXXXXXXXXXXXXXXX" className={authInput} />
               <p className={hint}>National Identification Authority number</p>
             </div>
-            <div>
-              <span className={authLabel}>TIN certificate</span>
-              <input ref={fileRef} id="tin" type="file" accept="image/*,application/pdf" onChange={handleFile} className="hidden" />
-              {tinFile ? (
-                <div className="flex h-12 items-center gap-2.5 rounded-xl border border-[#0eb981] bg-[#f1fbf6] px-3.5">
-                  <FileCheck size={17} className="flex-shrink-0 text-[#067a55]" />
-                  <span className="min-w-0 flex-1 truncate text-sm text-[#1a1a1c]">{tinFile.name}</span>
-                  <button type="button" aria-label="Remove file" onClick={() => { setTinFile(null); if (fileRef.current) fileRef.current.value = '' }}
-                    className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-lg text-[#5c6166] transition-colors hover:bg-white hover:text-[#1a1a1c]">
-                    <X size={15} />
-                  </button>
-                </div>
-              ) : (
-                <label htmlFor="tin"
-                  className="flex h-12 cursor-pointer items-center gap-2.5 rounded-xl border border-dashed border-[#cfd3da] bg-[#f9fafb] px-3.5 text-sm text-[#5c6166] transition-colors hover:border-[#0eb981] hover:bg-[#f1fbf6] hover:text-[#1a1a1c]">
-                  <Upload size={16} className="flex-shrink-0" />
-                  Upload JPG, PNG or PDF
-                </label>
-              )}
-              <p className={hint}>Max 10 MB</p>
-            </div>
+            <DocumentUpload id="tin" label="TIN certificate" file={tinFile} onChange={setTinFile} />
+            <DocumentUpload id="licence" label="Business licence" file={licenceFile} onChange={setLicenceFile} />
           </div>
         </fieldset>
 
