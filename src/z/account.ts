@@ -55,6 +55,7 @@ const DOC_LABEL: Record<string, string> = {
   DIRECTOR_ID: "Director’s ID",
   NATIONAL_ID: "ID document",
   PROOF_OF_ADDRESS: "Proof of address",
+  BUSINESS_LICENCE: "Business licence",
 };
 
 export function useAccount() {
@@ -81,13 +82,20 @@ export function useAccount() {
     email: me?.user.email ?? "",
     plan: m?.plan === "DEVELOPER" ? "developer" : "business",
     business: m?.tradingName || m?.legalName || "",
-    docs: (kyc?.documents ?? []).map((d) => ({ key: d.type, label: DOC_LABEL[d.type] ?? d.filename })),
+    // The business licence has its own step, so it is left out of the general list
+    docs: (kyc?.documents ?? []).filter((d) => d.type !== "BUSINESS_LICENCE").map((d) => ({ key: d.type, label: DOC_LABEL[d.type] ?? d.filename })),
     markets: m ? [m.country] : [],
   };
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- views pass the document key
   const docState = (_key?: string): DocState => (status === "approved" ? "approved" : status === "action_needed" || status === "rejected" ? "rejected" : "in_review");
   const verified = status === "approved" && !!m?.liveEnabled;
+  const lic = (kyc?.documents ?? []).find((d) => d.type === "BUSINESS_LICENCE");
+  const licUp = String(lic?.status ?? "").toUpperCase();
+  /** The business licence: missing until sent, then in review, approved or rejected (with WisoPay's note). */
+  const licence: { state: "missing" | DocState; note: string | null } = !lic
+    ? { state: "missing", note: null }
+    : { state: licUp === "APPROVED" ? "approved" : licUp === "REJECTED" ? "rejected" : "in_review", note: lic.notes ?? null };
 
   return {
     status,
@@ -95,6 +103,7 @@ export function useAccount() {
     verified,
     reason: kyc?.reason ?? null,
     docState,
+    licence,
     /** One-time "you're live" banner after approval (remembered per merchant in this browser) */
     celebrate: verified && !!m && ackFor !== m.id,
     dismissCelebrate: () => m && setAck(m.id),

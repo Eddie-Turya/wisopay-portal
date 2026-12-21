@@ -29,7 +29,7 @@ export type Me = {
   merchant: { id: string; legalName: string; tradingName: string | null; country: string; industry: string | null; website: string | null; plan: "DEVELOPER" | "BUSINESS" | "CUSTOM"; status: "PENDING_VERIFICATION" | "ACTION_REQUIRED" | "ACTIVE" | "SUSPENDED" | "REJECTED"; liveEnabled: boolean; createdAt: string };
 };
 export type ApiNetwork = { code: string; name: string; country: string; currency: string; decimals: number; status: string };
-export type Kyc = { status: string; reason?: string | null; submittedAt?: string; decidedAt?: string | null; documents?: { type: string; filename: string; size: number }[]; merchantStatus: string };
+export type Kyc = { status: string; reason?: string | null; submittedAt?: string; decidedAt?: string | null; documents?: { type: string; filename: string; size: number; status?: string; notes?: string | null }[]; merchantStatus: string };
 export type BalanceRow = { key: string; code: string; country: string; flag: string; currency: string; name: string; providers: ProviderId[]; available: number; pending: number; availableExact: string };
 export type Note = { id: string; title: string; body: string; time: string; unread: boolean; link?: string | null };
 

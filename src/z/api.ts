@@ -161,7 +161,7 @@ const toPayoutTx = (env: 'sandbox' | 'live') => (p: any) => {
 const KYC_TYPE: Record<string, string> = {
   CERTIFICATE_OF_INCORPORATION: 'BUSINESS_REG', TAX_CERTIFICATE: 'BUSINESS_REG', DIRECTOR_ID: 'IDENTITY', NATIONAL_ID: 'IDENTITY', PROOF_OF_ADDRESS: 'IDENTITY',
 }
-const KYC_BACK: Record<string, string> = { IDENTITY: 'NATIONAL_ID', BUSINESS_REG: 'TAX_CERTIFICATE', BANK_ACCOUNT: 'BANK_ACCOUNT', MOBILE_MONEY: 'MOBILE_MONEY' }
+const KYC_BACK: Record<string, string> = { IDENTITY: 'NATIONAL_ID', BUSINESS_REG: 'TAX_CERTIFICATE', BANK_ACCOUNT: 'BANK_ACCOUNT', MOBILE_MONEY: 'MOBILE_MONEY', TIN: 'TAX_CERTIFICATE', BUSINESS_LICENCE: 'BUSINESS_LICENCE' }
 
 async function me() {
   const [m, team] = await Promise.all([wiso('GET', '/me'), wiso('GET', '/team').catch(() => ({ data: [] }))])
@@ -188,15 +188,17 @@ async function kyc() {
   // WisoPay returns { documents: { IDENTITY: {...}, BUSINESS_REG: {...} } }; accept a list too
   const raw = r.documents ?? []
   const docs: any[] = Array.isArray(raw) ? raw : Object.entries(raw).map(([type, d]: [string, any]) => ({ document_type: type, ...d }))
-  const any = (s: string) => docs.some(d => String(d.status).toUpperCase() === s)
-  const status = !docs.length ? 'NOT_SUBMITTED' : any('REJECTED') ? 'CHANGES_REQUESTED' : docs.every(d => String(d.status).toUpperCase() === 'APPROVED') ? 'APPROVED' : 'SUBMITTED'
+  // The business licence has its own step on the home page, so it doesn't decide the general review status
+  const general = docs.filter(d => String(d.document_type).toUpperCase() !== 'BUSINESS_LICENCE')
+  const any = (s: string) => general.some(d => String(d.status).toUpperCase() === s)
+  const status = !general.length ? 'NOT_SUBMITTED' : any('REJECTED') ? 'CHANGES_REQUESTED' : general.every(d => String(d.status).toUpperCase() === 'APPROVED') ? 'APPROVED' : 'SUBMITTED'
   const times = (k: string) => docs.map(d => d[k]).filter(Boolean).sort()
   return {
     status,
-    reason: docs.find(d => String(d.status).toUpperCase() === 'REJECTED')?.notes ?? null,
+    reason: general.find(d => String(d.status).toUpperCase() === 'REJECTED')?.notes ?? null,
     submittedAt: times('uploaded_at')[0],
     decidedAt: times('reviewed_at').slice(-1)[0] ?? null,
-    documents: docs.map(d => ({ type: KYC_BACK[String(d.document_type).toUpperCase()] ?? d.document_type, filename: d.document_type, size: 0, status: d.status })),
+    documents: docs.map(d => ({ type: KYC_BACK[String(d.document_type).toUpperCase()] ?? d.document_type, filename: d.document_type, size: 0, status: d.status, notes: d.notes ?? null })),
     merchantStatus: '',
   }
 }
@@ -304,6 +306,12 @@ export async function api<T = unknown>(path: string, o: Opts = {}): Promise<T> {
 
     case 'kyc': {
       if (method === 'GET') return R(await kyc())
+      // The business licence: one file, required before live payments
+      if (id === 'business-licence') {
+        const form = new FormData()
+        form.append('file', b64ToFile(b.contentBase64, b.filename))
+        return R(await wiso('POST', '/kyc/upload/BUSINESS_LICENCE', undefined, form))
+      }
       for (const d of b.documents ?? []) {
         const form = new FormData()
         form.append('file', b64ToFile(d.contentBase64, d.filename))

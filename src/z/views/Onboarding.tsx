@@ -25,7 +25,24 @@ export function Onboarding() {
 
   const docsOk = acct.status === "approved";
   const submitted = acct.status !== "not_submitted";
-  const items = [true, submitted, docsOk, settlementDone, acct.testDone, acct.verified];
+  const licenceOk = acct.licence.state === "approved";
+  const items = [true, submitted, acct.licence.state !== "missing" && acct.licence.state !== "rejected", docsOk, settlementDone, acct.testDone, acct.verified];
+  const [licenceBusy, setLicenceBusy] = useState(false);
+
+  const uploadLicence = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 10 * 1024 * 1024) { toast(tr("That file is bigger than 10 MB"), "bad"); return; }
+    setLicenceBusy(true);
+    try {
+      await api("/dashboard/kyc/business-licence", { body: { filename: file.name.replace(/[^\w .()-]/g, "_"), contentBase64: await fileToBase64(file) } });
+      toast(tr("Business licence sent for review"));
+      void live.reload();
+    } catch (e) {
+      toast(e instanceof ApiError ? e.message : "Upload failed", "bad");
+    } finally {
+      setLicenceBusy(false);
+    }
+  };
   const doneCount = items.filter(Boolean).length;
 
 
@@ -92,6 +109,28 @@ export function Onboarding() {
                   <label className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-p-panel px-3 text-[13px] font-medium ring-1 ring-p-line hover:bg-p-panel2">
                     <Upload className="h-3.5 w-3.5" /> {tr("Upload")}
                     <input type="file" multiple accept=".pdf,.jpg,.jpeg,.png" className="sr-only" onChange={(e) => void uploadDocs(e.target.files)} />
+                  </label>
+                )
+              }
+            />
+
+            <Step
+              state={acct.licence.state === "rejected" ? "error" : acct.licence.state === "missing" ? "todo" : licenceOk ? "done" : "pending"}
+              title={tr("Business licence")}
+              body={
+                acct.licence.state === "missing"
+                  ? "Needed before you can take live payments · JPG, PNG or PDF, up to 10 MB"
+                  : acct.licence.state === "rejected"
+                    ? acct.licence.note || "We couldn’t accept it. Please upload a clear copy of the whole licence."
+                    : licenceOk
+                      ? "Approved"
+                      : "In review · usually within one working day"
+              }
+              action={
+                (acct.licence.state === "missing" || acct.licence.state === "rejected") && (
+                  <label className={cx("inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-xl bg-p-panel px-3 text-[13px] font-medium ring-1 ring-p-line hover:bg-p-panel2", licenceBusy && "pointer-events-none opacity-60")}>
+                    <Upload className="h-3.5 w-3.5" /> {licenceBusy ? tr("Sending…") : acct.licence.state === "rejected" ? tr("Upload new copy") : tr("Upload")}
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png" className="sr-only" disabled={licenceBusy} onChange={(e) => { void uploadLicence(e.target.files?.[0]); e.target.value = ""; }} />
                   </label>
                 )
               }
