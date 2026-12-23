@@ -37,9 +37,15 @@ export function TeamPage() {
   }
 
   const remove = async (id: string) => {
-    if (!confirm('Remove this team member?')) return
-    await api.removeTeamMember(id)
-    setMembers(prev => prev.filter(m => m.id !== id))
+    const who = members.find(m => m.id === id)?.email ?? 'this team member'
+    if (!confirm(`Remove ${who} from the team? They are signed out straight away and must be invited again to come back.`)) return
+    setErr('')
+    try {
+      await api.removeTeamMember(id)
+      setMembers(prev => prev.filter(m => m.id !== id))
+    } catch (e: any) {
+      setErr(e?.message ? `Could not remove ${who}: ${e.message}` : `Could not remove ${who}. Try again.`)
+    }
   }
 
   const copy = (text: string) => {
@@ -142,6 +148,7 @@ export function TeamPage() {
               <Users size={14} className="text-p-faint" />
               <p className="text-xs font-bold text-p-muted uppercase tracking-wide">{members.length} Member{members.length !== 1 ? 's' : ''}</p>
             </div>
+            {err && !showForm && <p className="px-5 py-3 text-xs text-p-bad border-b border-p-line">{err}</p>}
             <div className="divide-y divide-p-line">
               {members.map(m => (
                 <div key={m.id} className="flex items-center justify-between gap-3 px-5 py-3.5">
