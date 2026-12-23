@@ -20,6 +20,7 @@ import { EnvProvider } from './context/EnvContext'
 import { ThemeProvider } from './context/ThemeContext'
 // ZawaPay design (src/z): shell and pages
 import { Shell } from './z/Shell'
+import { PhoneGate } from './z/PhoneGate'
 import { Login } from './z/views/Login'
 import { Home } from './z/views/Overview'
 import { Payments } from './z/views/Payments'
@@ -32,7 +33,7 @@ import { Docs } from './z/views/Docs'
 import { DisputesPage } from './z/views/DisputesPage'
 
 function Signed() {
-  return <Shell><Outlet /></Shell>
+  return <Shell><PhoneGate><Outlet /></PhoneGate></Shell>
 }
 
 export default function App() {
