@@ -26,8 +26,13 @@ export function PhoneGate({ children }: { children: ReactNode }) {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    call<{ merchant?: { phone_number?: string | null } }>("GET", "/me")
-      .then((r) => setNeedsPhone(!r.merchant?.phone_number))
+    call<{ merchant?: { phone_number?: string | null; phone_verified?: boolean } }>("GET", "/me")
+      .then((r) => {
+        const m = r.merchant;
+        // Gate when there is no number, or the number was never confirmed by an SMS code (e.g. set by an admin).
+        setNeedsPhone(!m?.phone_number || m.phone_verified === false);
+        if (m?.phone_number) setPhone(m.phone_number.replace(/^255/, "0"));
+      })
       .catch(() => setNeedsPhone(false)) // if the check itself fails, don't lock the merchant out
       .finally(() => setChecking(false));
   }, []);
