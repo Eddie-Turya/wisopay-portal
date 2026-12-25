@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api";
 import { useLive } from "../live";
 import { Button, Card, Drawer, Empty, Field, Input, Modal, PageHeader, Segmented, Status, cx, td, th, trHover, useToast } from "../ui";
+import { download, toCSV } from "../data";
 
 type Milestone = { id: string; position: number; label: string; amount_minor: number; status: string; released_at: string | null };
 type Dispute = { id: string; reason: string; status: string; resolution_note: string | null; opened_at: string | null };
@@ -65,6 +66,34 @@ export function Escrows() {
     api<Escrow>(`/dashboard/escrows/${selectedId}`, { env }).then(setDetail).catch(() => setDetail(null));
   }, [selectedId, env, reloadKey]);
 
+  /** Exports every escrow matching the current filter, page by page. */
+  const exportCsv = async () => {
+    const all: Escrow[] = [];
+    try {
+      for (let offset = 0; offset < 5000; offset += 200) {
+        const q = new URLSearchParams({ limit: "200", offset: String(offset) });
+        if (filter !== "ALL") q.set("status", filter);
+        const page = await api<{ data: Escrow[]; has_more: boolean }>(`/dashboard/escrows?${q}`, { env });
+        all.push(...page.data);
+        if (!page.has_more) break;
+      }
+      download(`wisopay-escrows-${env}.csv`, toCSV(all.map((e) => ({
+        id: e.id,
+        payment_id: e.payment_id,
+        reference: e.reference ?? "",
+        status: e.status,
+        currency: e.currency,
+        amount: e.amount_minor,
+        held: e.held_minor,
+        released: e.released_minor,
+        delivered_at: e.delivered_at ?? "",
+        auto_release_at: e.auto_release_at ?? "",
+      }))));
+    } catch (err) {
+      toast(err instanceof ApiError ? err.message : "Could not export escrows", "bad");
+    }
+  };
+
   const run = async (fn: () => Promise<unknown>, ok: string) => {
     try {
       await fn();
@@ -82,7 +111,12 @@ export function Escrows() {
       <PageHeader
         title="Escrow"
         sub="Customer money held until you deliver. Release it by milestone, or open a dispute to freeze it."
-        actions={<Button variant="primary" onClick={() => setCreating(true)}>New escrow</Button>}
+        actions={
+          <>
+            <Button onClick={exportCsv} disabled={!rows || rows.length === 0}>Export CSV</Button>
+            <Button variant="primary" onClick={() => setCreating(true)}>New escrow</Button>
+          </>
+        }
       />
       <Segmented value={filter} onChange={setFilter} options={[...FILTERS]} layoutId="portal-escrow-filter" />
       <Card pad={false}>
