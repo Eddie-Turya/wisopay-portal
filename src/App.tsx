@@ -26,6 +26,7 @@ import { Home } from './z/views/Overview'
 import { Payments } from './z/views/Payments'
 import { Analytics } from './z/views/Money'
 import { BalancesPayouts } from './z/views/BalancesPayouts'
+import { Escrows } from './z/views/Escrows'
 import { Customers } from './z/views/GetPaid'
 import { Developers, SettingsView } from './z/views/Account'
 import { Statements } from './z/views/Statements'
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="/payouts" element={<Navigate to="/balances?tab=payouts" replace />} />
           <Route path="/disbursement" element={<Navigate to="/payouts" replace />} />
           <Route path="/balances" element={<BalancesPayouts />} />
+          <Route path="/escrows" element={<Escrows />} />
           <Route path="/settlements" element={<Navigate to="/balances?tab=withdrawals" replace />} />
           <Route path="/statements" element={<Statements />} />
           <Route path="/collect" element={<CollectPage />} />

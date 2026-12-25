@@ -61,6 +61,7 @@ const NAV = [
     items: [
       { href: "/portal/payments", label: tr("Payments"), icon: ArrowDownToLine },
       { href: "/portal/disputes", label: tr("Disputes"), icon: Gavel },
+      { href: "/portal/escrows", label: tr("Escrow"), icon: Lock },
       { href: "/portal/balances", label: tr("Balances & payouts"), icon: Wallet },
       { href: "/portal/statements", label: tr("Statements"), icon: FileText },
       { href: "/portal/customers", label: tr("Customers"), icon: Users },

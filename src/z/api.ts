@@ -346,6 +346,29 @@ export async function api<T = unknown>(path: string, o: Opts = {}): Promise<T> {
       throw soon('This withdrawal action')
     }
 
+    case 'escrows': {
+      // Escrow holds (WisoPay /portal/escrows): money kept for the customer until delivery, milestones and disputes.
+      const [, , eid, act, sub] = seg
+      const withEnv = (x = '') => {
+        const u = new URLSearchParams(qs ?? '')
+        u.set('envType', env)
+        return `${x}?${u}`
+      }
+      if (!eid) {
+        if (method === 'POST') return R(await wiso('POST', withEnv('/escrows'), { payment_id: b.paymentId, milestones: b.milestones }))
+        return R(await wiso('GET', withEnv('/escrows')))
+      }
+      if (!act) return R(await wiso('GET', withEnv(`/escrows/${eid}`)))
+      if (act === 'deliver') return R(await wiso('POST', withEnv(`/escrows/${eid}/deliver`), {}))
+      if (act === 'milestones' && sub) return R(await wiso('POST', withEnv(`/escrows/${eid}/milestones/${sub}/release`), {}))
+      if (act === 'disputes') {
+        if (!sub) return R(await wiso('POST', withEnv(`/escrows/${eid}/disputes`), { reason: b.reason }))
+        if (sub === 'resolve') return R(await wiso('POST', withEnv(`/escrows/${eid}/disputes/resolve`), { outcome: b.outcome, note: b.note }))
+        if (sub === 'escalate') return R(await wiso('POST', withEnv(`/escrows/${eid}/disputes/escalate`), { note: b.note }))
+      }
+      throw soon('This escrow action')
+    }
+
     case 'payouts': {
       if (id === 'options') return R(await wiso('GET', '/payouts/options'))
       if (id === 'bulk') return R(await wiso('POST', '/payouts/bulk', { envType: env, rows: b.rows }))
