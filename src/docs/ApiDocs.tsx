@@ -473,6 +473,101 @@ const refund = await res.json();`,
 )
 refund = res.json()`,
   },
+  escrowObject: {
+    json: `{
+  "id": "esc_7M2K9QX4",
+  "object": "escrow",
+  "livemode": true,
+  "payment_id": "TXN-T4K2QX9B7DHM3N",
+  "currency": "TZS",
+  "amount_minor": 50000,
+  "held_minor": 50000,
+  "released_minor": 0,
+  "status": "HELD",
+  "reference": "order-1042",
+  "delivered_at": null,
+  "auto_release_days": 7,
+  "auto_release_at": null,
+  "milestones": [
+    { "id": "escm_2H8Q", "position": 1, "label": "Delivery", "amount_minor": 50000, "status": "HELD", "released_at": null }
+  ],
+  "disputes": []
+}`,
+  },
+  createEscrow: {
+    curl: `curl ${BASE}/v1/escrows \\
+  -H "Authorization: Bearer dpay_live_YOUR_KEY" \\
+  -H "Content-Type: application/json" \\
+  -H "Idempotency-Key: escrow-order-1042" \\
+  -d '{
+    "payment_id": "TXN-T4K2QX9B7DHM3N",
+    "reference": "order-1042",
+    "milestones": [
+      { "label": "Deposit on order", "amount": 20000 },
+      { "label": "Delivered", "amount": 30000 }
+    ]
+  }'`,
+    node: `const res = await fetch("${BASE}/v1/escrows", {
+  method: "POST",
+  headers: {
+    Authorization: \`Bearer \${process.env.WISOPAY_KEY}\`,
+    "Content-Type": "application/json",
+    "Idempotency-Key": "escrow-order-1042",
+  },
+  body: JSON.stringify({
+    payment_id: "TXN-T4K2QX9B7DHM3N",
+    reference: "order-1042",
+    milestones: [
+      { label: "Deposit on order", amount: 20000 },
+      { label: "Delivered", amount: 30000 },
+    ],
+  }),
+});
+const escrow = await res.json();`,
+    python: `escrow = requests.post(
+    "${BASE}/v1/escrows",
+    headers={
+        "Authorization": f"Bearer {os.environ['WISOPAY_KEY']}",
+        "Idempotency-Key": "escrow-order-1042",
+    },
+    json={
+        "payment_id": "TXN-T4K2QX9B7DHM3N",
+        "reference": "order-1042",
+        "milestones": [
+            {"label": "Deposit on order", "amount": 20000},
+            {"label": "Delivered", "amount": 30000},
+        ],
+    },
+).json()`,
+  },
+  escrowAction: {
+    curl: `# Mark the goods or service as delivered (auto-release starts in 7 days)
+curl -X POST ${BASE}/v1/escrows/esc_7M2K9QX4/deliver \\
+  -H "Authorization: Bearer dpay_live_YOUR_KEY"
+
+# Release one milestone to your balance
+curl -X POST ${BASE}/v1/escrows/esc_7M2K9QX4/milestones/escm_2H8Q/release \\
+  -H "Authorization: Bearer dpay_live_YOUR_KEY"
+
+# Open a dispute: freezes the escrow
+curl -X POST ${BASE}/v1/escrows/esc_7M2K9QX4/disputes \\
+  -H "Authorization: Bearer dpay_live_YOUR_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "reason": "Item not as described" }'`,
+  },
+  listEscrows: {
+    curl: `curl "${BASE}/v1/escrows?status=HELD&limit=25" \\
+  -H "Authorization: Bearer dpay_live_YOUR_KEY"`,
+    node: `const res = await fetch("${BASE}/v1/escrows?status=HELD&limit=25", {
+  headers: { Authorization: \`Bearer \${process.env.WISOPAY_KEY}\` },
+});
+const { data: escrows } = await res.json();`,
+    python: `escrows = requests.get(
+    "${BASE}/v1/escrows",
+    params={"status": "HELD", "limit": 25},
+    headers={"Authorization": f"Bearer {os.environ['WISOPAY_KEY']}"},
+).json()["data"]`,
+  },
   refundObject: {
     json: `{
   "id": "ref_5F7C4A9E",
@@ -612,6 +707,17 @@ const NAV: { group: string; items: { id: string; label: string }[] }[] = [
       { id: 'refund-object', label: 'The refund object' },
       { id: 'create-refund', label: 'Refund a payment' },
       { id: 'list-refunds', label: 'List refunds' },
+    ],
+  },
+  {
+    group: 'Escrow',
+    items: [
+      { id: 'escrow', label: 'How escrow works' },
+      { id: 'escrow-object', label: 'The escrow object' },
+      { id: 'create-escrow', label: 'Hold a payment' },
+      { id: 'escrow-actions', label: 'Deliver, release and disputes' },
+      { id: 'list-escrows', label: 'List and retrieve' },
+      { id: 'escrow-webhooks', label: 'Escrow events' },
     ],
   },
   {
@@ -923,6 +1029,73 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
           <p>All refunds on one payment, oldest first, as a list (<C>{'{ object: "list", data, has_more }'}</C>).</p>
         </Section>
 
+        <Section id="escrow" title="Escrow">
+          <p>Escrow holds a customer’s money after a completed payment until you’ve delivered the goods or service. The money stays in your WisoPay balance, but it is <strong>not available</strong> for payouts or refunds while it is held.</p>
+          <ol>
+            <li>Create an escrow on a <C>COMPLETED</C> payment (TZS only). Its money is held in full, or in the milestones you set.</li>
+            <li>Mark it delivered with <C>deliver</C>. Auto-release starts 7 days later.</li>
+            <li>Release each milestone to your balance as the work is done, or let the rest auto-release.</li>
+            <li>If the customer disputes it, open a dispute to freeze the money, then settle it yourself or escalate to WisoPay.</li>
+          </ol>
+          <Note>A refund on a payment that is held in escrow is refused with <C>400 held_in_escrow</C>. Settle the dispute first. If you settle it with a refund, the refund must be for the full held amount.</Note>
+        </Section>
+
+        <Section id="escrow-object" title="The escrow object" aside={<Code title="Escrow" sample={S.escrowObject} />}>
+          <Fields
+            title="Attributes"
+            fields={[
+              { name: 'id', type: 'string', desc: <>Unique ID, e.g. <C>esc_7M2K9QX4</C>.</> },
+              { name: 'payment_id', type: 'string', desc: 'The completed payment whose money is held.' },
+              { name: 'amount_minor', type: 'integer', desc: 'Amount held when the escrow was created (the payment less any refunds made before then).' },
+              { name: 'held_minor', type: 'integer', desc: 'Still held. Falls as milestones are released.' },
+              { name: 'released_minor', type: 'integer', desc: 'Released to your balance so far.' },
+              { name: 'status', type: 'string', desc: <><C>HELD</C>, <C>DISPUTED</C>, <C>ESCALATED</C>, <C>REFUND_PENDING</C>, <C>RELEASED</C> or <C>REFUNDED</C>.</> },
+              { name: 'reference', type: 'string | null', desc: 'Your own reference, up to 120 characters.' },
+              { name: 'delivered_at', type: 'string | null', desc: 'When you marked it delivered.' },
+              { name: 'auto_release_at', type: 'string | null', desc: 'When the rest auto-releases: 7 days after delivery, unless disputed.' },
+              { name: 'milestones', type: 'array', desc: <>Each has <C>id</C>, <C>label</C>, <C>amount_minor</C>, <C>status</C> (<C>HELD</C> or <C>RELEASED</C>) and <C>released_at</C>.</> },
+              { name: 'disputes', type: 'array', desc: 'Dispute history: who opened it, the reason, status and any resolution note.' },
+            ]}
+          />
+        </Section>
+
+        <Section id="create-escrow" title="Hold a payment" aside={<><Code sample={S.createEscrow} /><Code title="Response · 201" sample={S.escrowObject} /></>}>
+          <Endpoint method="POST" path="/v1/escrows" />
+          <p>Holds a completed TZS payment in escrow. Send an <C>Idempotency-Key</C> header so a retry returns the same escrow instead of creating a second one.</p>
+          <Fields
+            title="Body"
+            fields={[
+              { name: 'payment_id', type: 'string', required: true, desc: 'The completed payment to hold.' },
+              { name: 'reference', type: 'string', desc: 'Your own reference for the order (up to 120 characters).' },
+              { name: 'milestones', type: 'array', desc: <>Optional. Each item is <C>{'{ label, amount }'}</C> (label up to 80 characters, amount in whole TZS). The amounts must add up to the escrow amount. Up to 10 milestones. Leave it out to hold everything as one “Delivery” milestone.</> },
+            ]}
+          />
+          <p>Errors: <C>400 payment_not_escrowable</C> if the payment isn’t completed, isn’t in TZS, or has nothing left to hold. <C>409 escrow_exists</C> if the payment already has an escrow. <C>409 idempotency_key_reused</C> if the key was used for a different payment.</p>
+        </Section>
+
+        <Section id="escrow-actions" title="Deliver, release and disputes" aside={<Code sample={S.escrowAction} />}>
+          <p><strong>Deliver</strong> — <C>POST /v1/escrows/{'{id}'}/deliver</C>. Marks the escrow delivered. You can only release milestones after this.</p>
+          <p><strong>Release a milestone</strong> — <C>POST /v1/escrows/{'{id}'}/milestones/{'{milestoneId}'}/release</C>. Moves that milestone’s money to your available balance. Each milestone can be released once.</p>
+          <p><strong>Open a dispute</strong> — <C>POST /v1/escrows/{'{id}'}/disputes</C> with <C>{'{ "reason": "…" }'}</C>. The escrow becomes <C>DISPUTED</C> and no money can be released or auto-released until it is settled.</p>
+          <p><strong>Settle</strong> — <C>POST /v1/escrows/{'{id}'}/disputes/resolve</C> with <C>{'{ "outcome": "release" | "refund", "note": "…" }'}</C>. <C>release</C> pays the rest to your balance. <C>refund</C> sends the escrow to <C>REFUND_PENDING</C>; then refund the full held amount with <C>POST /v1/payments/{'{id}'}/refunds</C>.</p>
+          <p><strong>Escalate</strong> — <C>POST /v1/escrows/{'{id}'}/disputes/escalate</C>. Sends the dispute to WisoPay to decide. The escrow becomes <C>ESCALATED</C> and stays frozen until WisoPay decides.</p>
+          <p>Acting on an escrow in the wrong state returns <C>409 escrow_state_conflict</C>.</p>
+        </Section>
+
+        <Section id="list-escrows" title="List and retrieve" aside={<Code sample={S.listEscrows} />}>
+          <Endpoint method="GET" path="/v1/escrows" />
+          <p>Your escrows, newest first, as a list (<C>{'{ object: "list", data, has_more, next_cursor }'}</C>). Filter with <C>status</C>. Use <C>limit</C> (up to 100, default 25) and <C>offset</C>.</p>
+          <Endpoint method="GET" path="/v1/escrows/{id}" />
+          <p>One escrow, with its milestones and disputes.</p>
+        </Section>
+
+        <Section id="escrow-webhooks" title="Escrow events">
+          <p>WisoPay sends these webhooks when an escrow changes. Each carries the escrow’s current state, so a retried event always shows the latest status.</p>
+          <ul>
+            <li><C>escrow.created</C>, <C>escrow.delivered</C>, <C>escrow.released</C>, <C>escrow.disputed</C>, <C>escrow.escalated</C>, <C>escrow.refund_pending</C></li>
+          </ul>
+        </Section>
+
         <Section id="payouts" title="Sending payouts">
           <p>Send money from your WisoPay balance to any mobile wallet (M-Pesa, Airtel Money, Mixx by Yas, HaloPesa) or Tanzanian bank account: salaries, supplier payments, customer cash-outs, agent commissions.</p>
           <ul>
@@ -1022,6 +1195,12 @@ export function ApiDocs({ keysHref = 'https://portal.wisopay.io/developers', web
 
         <Section id="changelog" title="Changelog">
           <dl className="wd-changelog">
+            <dt>25 December 2026</dt>
+            <dd>
+              <ul>
+                <li>Escrow API: hold a completed TZS payment until delivery, with milestones and disputes (<C>/v1/escrows</C>), and <C>escrow.*</C> webhooks.</li>
+              </ul>
+            </dd>
             <dt>25 November 2026</dt>
             <dd>
               <ul>
